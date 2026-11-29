@@ -1,8 +1,8 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
+  "versionCode": 4,
+  "versionName": "1.3",
   "apkUrl": "https://momo1144-mo.github.io/zakerly/app/zakerly.apk",
   "buildDate": "2026-11-29",
-  "sizeBytes": 1479734,
-  "notes": "التحديث بيوصل لوحده جوه التطبيق: أول ما ينزل إصدار جديد هيظهرلك تنبيه وتحدّث بضغطة واحدة."
+  "sizeBytes": 1483266,
+  "notes": "إصلاح مشكلة الشاشة السودا: شاشة تحميل واضحة، ورسالة خطأ بزرار إعادة محاولة لو التحميل فشل."
 }

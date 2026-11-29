@@ -424,7 +424,7 @@
 
 
   /* --- صفحة تحميل التطبيق --- */
-  const APK_INFO = { file: 'app/zakerly.apk', version: '1.2', buildDate: '2026-11-29', sizeBytes: 1479734 };
+  const APK_INFO = { file: 'app/zakerly.apk', version: '1.3', buildDate: '2026-11-29', sizeBytes: 1483266 };
   function viewDownload() {
     const dlIcon = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4.5 18.5h15"/></svg>';
     const phIcon = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>';
@@ -1159,8 +1159,11 @@
   }
 
   function route() {
+    try { routeInner(); } catch (e) { if (window.zkShowError) window.zkShowError(e && e.message ? e.message : String(e)); }
+  }
+  function routeInner() {
     seedDemo();
-    speechSynthesis && speechSynthesis.cancel(); speaking = false;
+    if (window.speechSynthesis) window.speechSynthesis.cancel(); speaking = false;
     const h = location.hash || '#/';
     const parts = h.slice(2).split('/');
     const page = parts[0];
