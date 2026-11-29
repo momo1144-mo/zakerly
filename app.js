@@ -25,15 +25,17 @@
     if (!store.get('settings')) {
       store.set('settings', {
         provider: 'auto', // auto | gemini | groq | offline
-        geminiKey: '', geminiModel: 'gemini-2.5-flash',
+        geminiKey: '', geminiModel: 'gemini-3.5-flash-lite',
         groqKey: '', groqModel: 'llama-3.1-8b-instant',
         // حدود الباقة المجانية (طلب/دقيقة، طلب/يوم) — تتأكد من صفحة المزود بعد إنشاء المفاتيح
-        geminiRpm: 0, geminiRpd: 0,
+        geminiRpm: 15, geminiRpd: 500,
         groqRpm: 0, groqRpd: 0,
         adminPin: '1234',
         voiceEnabled: true,
       });
     }
+    const _st0 = store.get('settings');
+    if (_st0 && _st0.geminiModel === 'gemini-2.5-flash') { _st0.geminiModel = 'gemini-3.5-flash-lite'; if (!_st0.geminiRpm) { _st0.geminiRpm = 15; _st0.geminiRpd = 500; } store.set('settings', _st0); }
     if (!store.get('questions')) store.set('questions', []);
     if (!store.get('quota')) store.set('quota', { day: '', gemini: { calls: 0, fails: 0, lastErr: '' }, groq: { calls: 0, fails: 0, lastErr: '' } });
     if (!store.get('users')) store.set('users', []);
