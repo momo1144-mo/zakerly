@@ -58,7 +58,9 @@
   function toast(msg, kind) {
     const t = document.createElement('div');
     t.className = 'toast ' + (kind || '');
-    t.textContent = msg;
+    const m = String(msg).match(/<svg[\s\S]*?<\/svg>/);
+    const text = m ? String(msg).replace(m[0], '').trim() : String(msg);
+    t.innerHTML = (m ? m[0] : '') + '<span>' + text + '</span>';
     $('#toast-root').appendChild(t);
     setTimeout(() => t.remove(), 3200);
   }
@@ -451,11 +453,11 @@
     app.innerHTML = header() +
       '<div class="card"><div class="row spread"><h2><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1"/><circle cx="9" cy="13" r="0.4" fill="currentColor"/><circle cx="15" cy="13" r="0.4" fill="currentColor"/><path d="M9 16.5h6"/></svg> اسأل ذاكرلي</h2><span class="pill teal" id="engine-pill">جاهز</span></div>' +
       '<p class="muted small mt8">' + (u.grade ? (D.GRADES.find(g => g.id === u.grade) || {}).label : '') + (u.subject ? ' · ' + D.SUBJECTS[u.subject].name : '') + ' · منهج 2026/2027</p></div>' +
-      '<div class="chat-box mt16" id="chat"></div>' +
+      '<div class="chat-wrap mt16"><div class="chat-box" id="chat"></div>' +
       '<div class="chat-input">' +
       '<button class="btn btn-ghost btn-sm" id="mic-btn" title="اسأل بصوتك"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg></button>' +
       '<input class="input" id="chat-in" placeholder="اكتب سؤالك هنا...">' +
-      '<button class="btn btn-gold btn-sm" id="send-btn">ابعت</button></div>' +
+      '<button class="btn btn-gold btn-sm" id="send-btn">ابعت</button></div></div>' +
       bottomnav('tutor');
     renderChat();
     const send = () => {
@@ -479,7 +481,15 @@
   function renderChat(typing) {
     const box = $('#chat');
     if (!chatHistory.length) {
-      box.innerHTML = '<div class="msg bot"><div class="who">ذاكرلي <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1"/><circle cx="9" cy="13" r="0.4" fill="currentColor"/><circle cx="15" cy="13" r="0.4" fill="currentColor"/><path d="M9 16.5h6"/></svg></div>أهلًا! أنا مدرسك الخاص. اسألني في أي درس من منهجك — مثال: "اشرحلي نظرية فيثاغورس" أو "إيه هي الخلية؟" </div>';
+      box.innerHTML = '<div class="chat-empty">' +
+        '<div class="chat-empty-ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1"/><circle cx="9" cy="13" r="0.4" fill="currentColor"/><circle cx="15" cy="13" r="0.4" fill="currentColor"/><path d="M9 16.5h6"/></svg></div>' +
+        '<h3>أهلًا! أنا ذاكرلي، مدرسك الخاص</h3>' +
+        '<p>اسألني في أي درس من منهجك بالمصري، وأنا أشرحهولك ببساطة.</p>' +
+        '<div class="chat-sugg">' +
+        '<button onclick="ZK.fillChat(this)">اشرحلي الدرس الأول في منهجي</button>' +
+        '<button onclick="ZK.fillChat(this)">لخصلي أهم النقط في الدرس</button>' +
+        '<button onclick="ZK.fillChat(this)">اختبرني أسئلة سريعة</button>' +
+        '</div></div>';
       return;
     }
     box.innerHTML = chatHistory.map(m =>
@@ -487,9 +497,14 @@
       '<div class="who">' + (m.role === 'user' ? 'إنت' : 'ذاكرلي <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1"/><circle cx="9" cy="13" r="0.4" fill="currentColor"/><circle cx="15" cy="13" r="0.4" fill="currentColor"/><path d="M9 16.5h6"/></svg>' + (m.via ? ' · ' + m.via : '')) + '</div>' + esc(m.text) +
       (m.role === 'bot' ? '<div class="actions"><button class="voice-fab" style="padding:6px 12px;font-size:12px" onclick="ZK.speakMsg(this)"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19V5z"/><path d="M15 9.5a4 4 0 0 1 0 5"/><path d="M17.5 7a8 8 0 0 1 0 10"/></svg> اسمع</button></div>' : '') +
       '</div>').join('') +
-      (typing ? '<div class="msg bot"><div class="typing"><i></i><i></i><i></i></div></div>' : '');
-    box.scrollIntoView(false);
+      (typing ? '<div class="msg bot"><div class="who">ذاكرلي بيفكر...</div><div class="typing"><i></i><i></i><i></i></div></div>' : '');
+    box.scrollTop = box.scrollHeight;
   }
+
+  ZK.fillChat = function (btn) {
+    const inp = $('#chat-in');
+    if (inp) { inp.value = btn.textContent.trim(); inp.focus(); }
+  };
 
   ZK.speakMsg = function (btn) {
     const text = btn.closest('.msg').childNodes[1].textContent;
@@ -679,7 +694,7 @@
       const subs = store.get('subs', []);
       subs.push({ email, plan: pid, ts: Date.now(), by: 'admin' });
       store.set('subs', subs);
-      toast('اتحوّل حساب ' + email + ' لـ' + D.PLANS.find(p => p.id === pid).name, 'ok');
+      toast('اتحوّل حساب ' + esc(email) + ' لـ' + D.PLANS.find(p => p.id === pid).name, 'ok');
       admTab('subs');
     }
   };
