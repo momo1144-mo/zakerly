@@ -26,16 +26,21 @@
       store.set('settings', {
         provider: 'auto', // auto | gemini | groq | offline
         geminiKey: '', geminiModel: 'gemini-3.5-flash-lite',
-        groqKey: '', groqModel: 'llama-3.1-8b-instant',
+        groqKey: '', groqModel: 'openai/gpt-oss-120b',
         // حدود الباقة المجانية (طلب/دقيقة، طلب/يوم) — تتأكد من صفحة المزود بعد إنشاء المفاتيح
         geminiRpm: 15, geminiRpd: 500,
-        groqRpm: 0, groqRpd: 0,
+        groqRpm: 30, groqRpd: 1000,
         adminPin: '1234',
         voiceEnabled: true,
       });
     }
     const _st0 = store.get('settings');
-    if (_st0 && _st0.geminiModel === 'gemini-2.5-flash') { _st0.geminiModel = 'gemini-3.5-flash-lite'; if (!_st0.geminiRpm) { _st0.geminiRpm = 15; _st0.geminiRpd = 500; } store.set('settings', _st0); }
+    if (_st0) {
+      let _dirty = false;
+      if (_st0.geminiModel === 'gemini-2.5-flash') { _st0.geminiModel = 'gemini-3.5-flash-lite'; if (!_st0.geminiRpm) { _st0.geminiRpm = 15; _st0.geminiRpd = 500; } _dirty = true; }
+      if (_st0.groqModel === 'llama-3.1-8b-instant') { _st0.groqModel = 'openai/gpt-oss-120b'; if (!_st0.groqRpm) { _st0.groqRpm = 30; _st0.groqRpd = 1000; } _dirty = true; }
+      if (_dirty) store.set('settings', _st0);
+    }
     if (!store.get('questions')) store.set('questions', []);
     if (!store.get('quota')) store.set('quota', { day: '', gemini: { calls: 0, fails: 0, lastErr: '' }, groq: { calls: 0, fails: 0, lastErr: '' } });
     if (!store.get('users')) store.set('users', []);
@@ -173,7 +178,7 @@
       .concat([{ role: 'user', content: q }]);
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + st.groqKey },
-      body: JSON.stringify({ model: st.groqModel, messages: msgs, max_tokens: 700 }),
+      body: JSON.stringify(Object.assign({ model: st.groqModel, messages: msgs, max_tokens: 900 }, /^openai\/gpt-oss/.test(st.groqModel) ? { reasoning_effort: 'low' } : {})),
     });
     if (!res.ok) throw new Error('groq-' + res.status);
     const data = await res.json();
