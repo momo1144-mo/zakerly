@@ -424,11 +424,11 @@
 
 
   /* --- صفحة تحميل التطبيق --- */
-  const APK_INFO = { file: 'app/zakerly.apk', version: '1.0', buildDate: '2026-11-29', sizeBytes: 77455 };
+  const APK_INFO = { file: 'app/zakerly.apk', version: '1.2', buildDate: '2026-11-29', sizeBytes: 1479734 };
   function viewDownload() {
     const dlIcon = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4.5 18.5h15"/></svg>';
     const phIcon = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>';
-    const sizeKb = Math.round(APK_INFO.sizeBytes / 1024);
+    const sizeTxt = APK_INFO.sizeBytes > 1048576 ? (Math.round(APK_INFO.sizeBytes / 104857.6) / 10) + ' ميجابايت' : Math.round(APK_INFO.sizeBytes / 1024) + ' كيلوبايت';
     const steps = [
       'حمّل ملف التطبيق من الزر اللي تحت.',
       'افتح الملف بعد ما يخلص تحميل (من الإشعارات أو من مجلد التنزيلات).',
@@ -444,13 +444,18 @@
       '<div class="dl-meta">' +
       '<div class="dl-meta-row"><span>الإصدار</span><b>' + APK_INFO.version + '</b></div>' +
       '<div class="dl-meta-row"><span>تاريخ البناء</span><b>' + APK_INFO.buildDate + '</b></div>' +
-      '<div class="dl-meta-row"><span>حجم الملف</span><b>' + sizeKb + ' كيلوبايت (' + APK_INFO.sizeBytes.toLocaleString('en-US') + ' بايت)</b></div>' +
+      '<div class="dl-meta-row"><span>حجم الملف</span><b>' + sizeTxt + ' (' + APK_INFO.sizeBytes.toLocaleString('en-US') + ' بايت)</b></div>' +
       '<div class="dl-meta-row"><span>نظام التشغيل</span><b>أندرويد 7.0 أو أحدث</b></div>' +
       '</div>' +
       '<h3 class="mt16">خطوات التثبيت</h3>' +
       '<ol class="dl-steps">' + steps.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>' +
       '<p class="muted small mt8">رسالة "تثبيت من مصادر غير معروفة" طبيعية لأن التطبيق بيتثبت مباشرة من الموقع مش من متجر Google Play. الملف مبني من نفس كود الموقع المفتوح المصدر.</p>' +
       '</div></div>' + bottomnav('download');
+    // حدّث بيانات الإصدار من ملف المانيفست لو أحدث
+    fetch('app/version.json?t=' + Date.now()).then(r => r.ok ? r.json() : null).then(v => {
+      if (!v || !v.versionName) return;
+      if (v.versionName !== APK_INFO.version) { APK_INFO.version = v.versionName; APK_INFO.sizeBytes = v.sizeBytes || APK_INFO.sizeBytes; APK_INFO.buildDate = v.buildDate || APK_INFO.buildDate; viewDownload(); }
+    }).catch(() => {});
   }
 
   /* --- بوابة الكود --- */
