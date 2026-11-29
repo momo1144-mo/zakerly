@@ -15,6 +15,56 @@
   const DEV_LOCAL = ['localhost', '127.0.0.1', ''].includes(location.hostname) || location.protocol === 'file:';
   const FB_READY = !!(window.ZK_FIREBASE_CONFIG && window.ZK_FIREBASE_CONFIG.apiKey);
 
+  /* ---------- طبقة فايربيز: تسجيل دخول بالإيميل والكود، ومزامنة الأكواد والطلاب والإعدادات ---------- */
+  let FB = null;
+  if (FB_READY && window.firebase) {
+    try { firebase.initializeApp(window.ZK_FIREBASE_CONFIG); FB = { auth: firebase.auth(), db: firebase.firestore() }; } catch (e) { FB = null; }
+  }
+  const fbOn = () => !!FB;
+
+  // سحب البيانات المشتركة مرة عند الفتح (الإعدادات، الأكواد، الطلاب)
+  async function fbPull() {
+    if (!fbOn()) return;
+    try {
+      const snap = await FB.db.collection('settings').doc('shared').get();
+      if (snap.exists) { const st = store.get('settings', {}); store.set('settings', Object.assign(st, snap.data())); }
+      const cs = await FB.db.collection('codes').get();
+      if (!cs.empty) store.set('codes', cs.docs.map(d => Object.assign({ code: d.id }, d.data())));
+      const us = await FB.db.collection('users').get();
+      if (!us.empty) store.set('users', us.docs.map(d => d.data()));
+    } catch (e) { /* نكمل محلي لو في مشكلة شبكة */ }
+  }
+
+  async function fbSignIn(email, code) {
+    if (!fbOn()) return;
+    try { await FB.auth.signInWithEmailAndPassword(email, code); }
+    catch (e) {
+      if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/invalid-login-credentials')) {
+        await FB.auth.createUserWithEmailAndPassword(email, code);
+      } else throw e;
+    }
+  }
+
+  async function fbRedeem(code, email) {
+    const ref = FB.db.collection('codes').doc(code);
+    const doc = await ref.get();
+    if (!doc.exists) return { ok: false, err: 'الكود ده مش موجود' };
+    const c = doc.data();
+    if (c.used && c.email !== email) return { ok: false, err: 'الكود ده اتستخدم قبل كده بإيميل تاني' };
+    await fbSignIn(email, code);
+    if (!c.used) await ref.update({ used: true, email: email, usedAt: Date.now() });
+    const uref = FB.db.collection('users').doc(email);
+    const udoc = await uref.get();
+    let user;
+    if (!udoc.exists) { user = { email, name: '', grade: null, plan: 'free', joined: Date.now(), trialStart: Date.now() }; await uref.set(user); }
+    else { user = udoc.data(); if (!user.trialStart) { user.trialStart = Date.now(); await uref.update({ trialStart: user.trialStart }); } }
+    return { ok: true, user };
+  }
+
+  function fbWriteUser(u) { if (fbOn()) FB.db.collection('users').doc(u.email).set(u).catch(() => {}); }
+  function fbWriteCodes(codes) { if (!fbOn()) return; const b = FB.db.batch(); codes.forEach(c => { const x = Object.assign({}, c); delete x.code; b.set(FB.db.collection('codes').doc(c.code), x); }); b.commit().catch(() => {}); }
+  function fbWriteSettings(st) { if (fbOn()) FB.db.collection('settings').doc('shared').set(st).catch(() => {}); }
+
   /* ---------- تهيئة البيانات ---------- */
   function seed() {
     if (!store.get('codes')) {
@@ -397,12 +447,33 @@
   }
 
   window.ZK = window.ZK || {};
-  ZK.gate = function (e) {
+  ZK.gate = async function (e) {
     e.preventDefault();
     const code = $('#g-code').value.trim().toUpperCase();
     const email = $('#g-email').value.trim().toLowerCase();
     if (!code || !email || !email.includes('@')) return toast('اكتب الكود والإيميل صح', 'err');
-    const codes = store.get('codes', []);
+    if (fbOn()) {
+      try {
+        const r = await fbRedeem(code, email);
+        if (!r.ok) return toast(r.err, 'err');
+        // حدّث النسخة المحلية بعد الاسترداد
+        try {
+          const cs = await FB.db.collection('codes').get();
+          if (!cs.empty) store.set('codes', cs.docs.map(d => Object.assign({ code: d.id }, d.data())));
+          const us = await FB.db.collection('users').get();
+          if (!us.empty) store.set('users', us.docs.map(d => d.data()));
+          const ss = await FB.db.collection('settings').doc('shared').get();
+          if (ss.exists) { const st0 = store.get('settings', {}); store.set('settings', Object.assign(st0, ss.data())); }
+        } catch (e) {}
+        saveSession({ email, grade: r.user.grade, plan: r.user.plan, name: r.user.name });
+        toast('أهلًا بيك في ذاكرلي!', 'ok');
+        location.hash = r.user.grade ? '#/home' : '#/onboarding';
+        return;
+      } catch (e) {
+        return toast('في مشكلة في الاتصال — جرب تاني', 'err');
+      }
+    }
+        const codes = store.get('codes', []);
     const found = codes.find(c => c.code === code);
     if (!found) return toast('الكود ده مش موجود <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6m0-6-6 6"/></svg>', 'err');
     if (found.used && found.email !== email) return toast('الكود ده اتستخدم قبل كده بإيميل تاني', 'err');
@@ -436,6 +507,7 @@
     const s = session();
     const user = users.find(x => x.email === s.email);
     if (user) { user.grade = gid; if (name.trim()) user.name = name.trim(); store.set('users', users); }
+    if (user) fbWriteUser(user);
     saveSession(Object.assign(s, { grade: gid, name: name.trim() || s.name }));
     toast('تمام! منهجك جاهز <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17.5H6.5A2.5 2.5 0 0 0 4 22V4.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M9 7h7"/></svg>', 'ok');
     location.hash = '#/home';
@@ -908,6 +980,7 @@
     let n = codes.length;
     for (let i = 1; i <= 10; i++) codes.push({ code: 'ZAK-2026-' + (1000 + n + i), used: false, email: null, usedAt: null });
     store.set('codes', codes);
+    fbWriteCodes(codes.slice(-10));
     toast('اتولّد 10 أكواد جديدة <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5L19.5 7"/></svg>', 'ok');
     admTab('codes');
   };
@@ -917,6 +990,7 @@
     const u = users.find(x => x.email === email);
     if (u) {
       u.plan = pid; store.set('users', users);
+      fbWriteUser(u);
       const subs = store.get('subs', []);
       subs.push({ email, plan: pid, ts: Date.now(), by: 'admin' });
       store.set('subs', subs);
@@ -938,6 +1012,7 @@
     st.gradeModel = {};
     D.GRADES.forEach(g => { const el = $('#m-grade-' + g.id); if (el && el.value) st.gradeModel[g.id] = el.value; });
     store.set('settings', st);
+    fbWriteSettings(st);
     toast('اتحفظت إعدادات النماذج <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5L19.5 7"/></svg>', 'ok');
   };
 
@@ -1063,5 +1138,5 @@
 
   window.addEventListener('hashchange', route);
   if ('speechSynthesis' in window) speechSynthesis.getVoices();
-  route();
+  if (fbOn()) fbPull().then(route); else route();
 })();

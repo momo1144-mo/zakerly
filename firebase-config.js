@@ -1,15 +1,11 @@
-/* ذاكرلي — إعدادات فايربيز
-   الصق إعدادات مشروعك هنا (Project settings > General > Your apps > Web app).
-   طالما القيمة null التطبيق بيشتغل في وضع تجريبي محلي بالكامل. */
-window.ZK_FIREBASE_CONFIG = null;
-
-/* مثال بعد الربط:
+/* ذاكرلي — إعدادات فايربيز (مشروع zakerly-79aa9)
+   هذه الإعدادات العامة الخاصة بالويب — ليست سرية؛ الحماية الحقيقية من Firestore Rules. */
 window.ZK_FIREBASE_CONFIG = {
-  apiKey: "AIza...",
-  authDomain: "zakerly.firebaseapp.com",
-  projectId: "zakerly",
-  storageBucket: "zakerly.appspot.com",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abc123"
+  apiKey: "AIzaSyCAiYNU6yiaDo0_aDMu_vPhO9XNJ5PnAGM",
+  authDomain: "zakerly-79aa9.firebaseapp.com",
+  projectId: "zakerly-79aa9",
+  storageBucket: "zakerly-79aa9.firebasestorage.app",
+  messagingSenderId: "1069627443966",
+  appId: "1:1069627443966:web:521999b4e7194a5db6b3af",
+  measurementId: "G-86J202MET0"
 };
-*/
