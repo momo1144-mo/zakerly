@@ -27,11 +27,15 @@
         provider: 'auto', // auto | gemini | groq | offline
         geminiKey: '', geminiModel: 'gemini-2.5-flash',
         groqKey: '', groqModel: 'llama-3.1-8b-instant',
+        // حدود الباقة المجانية (طلب/دقيقة، طلب/يوم) — تتأكد من صفحة المزود بعد إنشاء المفاتيح
+        geminiRpm: 0, geminiRpd: 0,
+        groqRpm: 0, groqRpd: 0,
         adminPin: '1234',
         voiceEnabled: true,
       });
     }
     if (!store.get('questions')) store.set('questions', []);
+    if (!store.get('quota')) store.set('quota', { day: '', gemini: { calls: 0, fails: 0, lastErr: '' }, groq: { calls: 0, fails: 0, lastErr: '' } });
     if (!store.get('users')) store.set('users', []);
     if (!store.get('progress')) store.set('progress', {});
   }
@@ -107,9 +111,42 @@
 
   function systemPrompt() {
     const c = tutorContext();
-    return 'أنت "ذاكرلي"، مدرس خاص مصري ودود لطالب في ' + c.grade + (c.subject ? ' مادة ' + c.subject : '') +
+    const u = session();
+    let p = 'أنت "ذاكرلي"، مدرس خاص مصري ودود لطالب في ' + c.grade + (c.subject ? ' مادة ' + c.subject : '') +
       '. اشرح باللهجة المصرية البسيطة وبأمثلة من الحياة اليومية، والتزم بمنهج وزارة التربية والتعليم للعام الدراسي 2026/2027.' +
-      ' خليك مشجع وإجاباتك قصيرة ومركزة، واستخدم الأرقام العربية. لو السؤال خارج المنهج جاوب باختصار وذكّر الطالب بالمنهج.';
+      ' خليك مشجع وإجاباتك قصيرة ومركزة، واستخدم الأرقام العربية. لو السؤال خارج المنهج جاوب باختصار وذكّر الطالب بالمنهج. ممنوع تستخدم إيموجي.';
+    if (u && u.grade && u.subject) {
+      const key = u.grade + ':' + u.subject;
+      const titles = D.LESSON_TITLES[key] || [];
+      if (titles.length) {
+        p += '\n\nدروس ' + c.subject + ' للصف ده بالترتيب الرسمي (المصدر: مكتبة الوزارة 2026/2027):\n' + titles.map((t, i) => (i + 1) + '. ' + t).join('\n');
+      }
+      if (u.lesson) {
+        p += '\n\nالطالب واقف دلوقتي على درس "' + u.lesson.title + '"' + (u.lesson.unit ? ' (' + u.lesson.unit + ')' : '') + '. ركّز شرحك على الدرس ده تحديدًا وجاوب على أسئلته فيه.';
+        const ctt = lessonContent(u.grade, u.subject, u.lesson.title);
+        if (ctt && ctt.explanation) p += '\n\nملخص الدرس المعتمد:\n' + ctt.explanation;
+      }
+    }
+    return p;
+  }
+
+  /* عداد الاستخدام اليومي لكل مزود — بيتصفّر كل يوم */
+  function quotaRec(p) {
+    const today = new Date().toISOString().slice(0, 10);
+    let q = store.get('quota');
+    if (q.day !== today) q = { day: today, gemini: { calls: 0, fails: 0, lastErr: '' }, groq: { calls: 0, fails: 0, lastErr: '' } };
+    return { q, rec: q[p] };
+  }
+  function quotaHit(p, ok, err) {
+    const { q, rec } = quotaRec(p);
+    if (ok) rec.calls++; else { rec.fails++; rec.lastErr = String(err || '').slice(0, 60); }
+    store.set('quota', q);
+  }
+  function quotaExhausted(p) {
+    const st = store.get('settings');
+    const lim = p === 'gemini' ? st.geminiRpd : st.groqRpd;
+    if (!lim) return false;
+    return quotaRec(p).rec.calls >= lim;
   }
 
   async function askGemini(q, history) {
@@ -176,8 +213,16 @@
     let lastErr = null;
     for (const p of chain) {
       try {
-        if (p === 'gemini') return { text: await askGemini(q, history), via: 'Gemini' };
-        if (p === 'groq') return { text: await askGroq(q, history), via: 'Groq' };
+        if (p === 'gemini') {
+          if (quotaExhausted('gemini')) continue;
+          try { const t = await askGemini(q, history); quotaHit('gemini', true); return { text: t, via: 'Gemini' }; }
+          catch (e) { quotaHit('gemini', false, e.message); throw e; }
+        }
+        if (p === 'groq') {
+          if (quotaExhausted('groq')) continue;
+          try { const t = await askGroq(q, history); quotaHit('groq', true); return { text: t, via: 'Groq' }; }
+          catch (e) { quotaHit('groq', false, e.message); throw e; }
+        }
         return { text: askOffline(q), via: 'المحرك الداخلي' };
       } catch (e) { lastErr = e; }
     }
@@ -535,6 +580,14 @@
     toast('الاشتراك بيتم من إدارة ذاكرلي — كلم الأدمن', 'err');
   };
 
+  function providerMeter(p, label, rpd, rpm) {
+    const rec = quotaRec(p).rec;
+    const pct = rpd ? Math.min(100, Math.round(rec.calls / rpd * 100)) : 0;
+    return '<div class="mt16"><div class="row spread"><span><b>' + esc(label) + '</b>' + (rpd ? ' <span class="muted small">حد مجاني: ' + rpd + ' طلب/يوم' + (rpm ? ' · ' + rpm + '/دقيقة' : '') + '</span>' : ' <span class="muted small">الحد لسه بيتأكد من المزود</span>') + '</span>' +
+      '<span class="small">' + rec.calls + (rpd ? ' / ' + rpd : '') + ' طلب' + (rec.fails ? ' · <span style="color:var(--rose)">' + rec.fails + ' فشل</span>' : '') + '</span></div>' +
+      '<div class="meter mt8"><i style="width:' + pct + '%"></i></div></div>';
+  }
+
   /* --- لوحة الإدارة --- */
   let adminAuthed = false;
   function viewAdmin() {
@@ -621,6 +674,16 @@
           .map(([v, l]) => '<option value="' + v + '" ' + (st.provider === v ? 'selected' : '') + '>' + l + '</option>').join('') + '</select>' +
         '<label class="lbl">مفتاح Gemini المجاني</label><input class="input" id="m-gemini" dir="ltr" placeholder="AIza..." value="' + esc(st.geminiKey) + '">' +
         '<label class="lbl">مفتاح Groq المجاني</label><input class="input" id="m-groq" dir="ltr" placeholder="gsk_..." value="' + esc(st.groqKey) + '">' +
+        '<div class="card mt16" style="background:rgba(255,255,255,.03)"><h4 class="gold-text"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M6 20v-6M11 20V9M16 20v-11M21 20V4"/></svg> استخدام النهاردة وحدود الباقة المجانية</h4>' +
+        providerMeter('gemini', 'Gemini (' + st.geminiModel + ')', st.geminiRpd, st.geminiRpm) +
+        providerMeter('groq', 'Groq (' + st.groqModel + ')', st.groqRpd, st.groqRpm) +
+        '<div class="row mt16 wrap">' +
+        '<div><label class="lbl">Gemini: حد اليوم (طلب)</label><input class="input" id="m-gemini-rpd" type="number" min="0" dir="ltr" style="max-width:120px" value="' + (st.geminiRpd || '') + '" placeholder="0"></div>' +
+        '<div><label class="lbl">Gemini: حد الدقيقة</label><input class="input" id="m-gemini-rpm" type="number" min="0" dir="ltr" style="max-width:120px" value="' + (st.geminiRpm || '') + '" placeholder="0"></div>' +
+        '<div><label class="lbl">Groq: حد اليوم (طلب)</label><input class="input" id="m-groq-rpd" type="number" min="0" dir="ltr" style="max-width:120px" value="' + (st.groqRpd || '') + '" placeholder="0"></div>' +
+        '<div><label class="lbl">Groq: حد الدقيقة</label><input class="input" id="m-groq-rpm" type="number" min="0" dir="ltr" style="max-width:120px" value="' + (st.groqRpm || '') + '" placeholder="0"></div></div>' +
+        '<p class="muted small mt16">لو حد النهاردة اتسجل، التطبيق بيوقف المزود ده تلقائيًا لآخر اليوم وبينقل للي بعده (Gemini ← Groq ← المحرك الداخلي) من غير ما الطالب يحس بأي خطأ.</p>' +
+        '<p class="muted small mt8"><b>مهم عن زيادة السعة:</b> حصة جوجل المجانية بتتحسب على مستوى المشروع مش المفتاح، يعني مفاتيح زيادة من نفس المشروع مش بتزود السعة. وإنشاء حسابات كتير عشان تتخطى الحدود مخالف لشروط المزودين — ممنوع نعمله. الرافع الحقيقي للسعة هو المحرك الداخلي على جهاز الطالب (بيشتغل دايمًا بلا حدود) وإضافة مزودين مجانيين تانيين قدام.</p></div>' +
         '<div class="row mt16 wrap">' +
         '<button class="btn btn-gold" onclick="ZK.saveModels()"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l4 4v14H5V3z"/><path d="M8 3v5h8V3"/><rect x="8.5" y="13" width="7" height="8"/></svg> احفظ</button>' +
         '<button class="btn btn-teal" onclick="ZK.testModels()"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h5"/><path d="M10.5 3v5.5L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3l-5.7-9.5V3"/><path d="M7.5 15h9"/></svg> جرب النماذج</button>' +
@@ -701,9 +764,12 @@
 
   ZK.saveModels = function () {
     const st = store.get('settings');
+    const num = (id) => Math.max(0, parseInt(($(id) && $(id).value) || '0', 10) || 0);
     st.provider = $('#m-provider').value;
     st.geminiKey = $('#m-gemini').value.trim();
     st.groqKey = $('#m-groq').value.trim();
+    st.geminiRpd = num('#m-gemini-rpd'); st.geminiRpm = num('#m-gemini-rpm');
+    st.groqRpd = num('#m-groq-rpd'); st.groqRpm = num('#m-groq-rpm');
     store.set('settings', st);
     toast('اتحفظت إعدادات النماذج <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5L19.5 7"/></svg>', 'ok');
   };
