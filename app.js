@@ -195,8 +195,8 @@
     });
     if (best) {
       const content = lessonContent(best.g, best.s, best.title);
-      let out = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg> ده قريب من درس "' + best.title + '" في ' + D.SUBJECTS[best.s].name + '.\n\n' + content.explanation;
-      if (!D.LESSON_CONTENT[best.g + ':' + best.s + '|' + best.title]) out += '\n\n<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5"/><path d="M10 21.5h4"/><path d="M12 2.5a6 6 0 0 1 3.4 10.9c-.7.5-1.4 1.2-1.4 2.1h-4c0-.9-.7-1.6-1.4-2.1A6 6 0 0 1 12 2.5z"/></svg> الشرح التفصيلي للدرس ده لسه بيتراجع، اسألني سؤال أدق جواه.';
+      let out = 'ده قريب من درس "' + best.title + '" في ' + D.SUBJECTS[best.s].name + '.\n\n' + content.explanation;
+      if (!D.LESSON_CONTENT[best.g + ':' + best.s + '|' + best.title]) out += '\n\nالشرح التفصيلي للدرس ده لسه بيتراجع، اسألني سؤال أدق جواه.';
       return out;
     }
     const c = tutorContext();
