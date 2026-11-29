@@ -312,3 +312,12 @@ label.lbl { display: block; font-size: 14px; color: var(--muted); margin: 14px 0
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .dot-g { background: #35d3a0; box-shadow: 0 0 8px rgba(53,211,160,.7); }
 .dot-r { background: #e05c7a; box-shadow: 0 0 8px rgba(224,92,122,.7); }
+
+/* --- صفحة التحميل --- */
+.dl-meta { margin: 16px auto 0; max-width: 340px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.dl-meta-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-size: 14px; }
+.dl-meta-row + .dl-meta-row { border-top: 1px solid var(--line); }
+.dl-meta-row span { color: var(--muted); }
+.dl-meta-row b { color: var(--gold); font-weight: 600; }
+.dl-steps { margin: 12px 0 0; padding: 0 22px 0 0; }
+.dl-steps li { margin: 8px 0; font-size: 14px; line-height: 1.7; }

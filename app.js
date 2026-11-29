@@ -414,10 +414,41 @@
 
   function bottomnav(active) {
     const items = [
-      ['home', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>', 'الرئيسية'], ['tutor', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1"/><circle cx="9" cy="13" r="0.4" fill="currentColor"/><circle cx="15" cy="13" r="0.4" fill="currentColor"/><path d="M9 16.5h6"/></svg>', 'اسأل'], ['plans', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3.5L12 5l5 6.5L21 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8z"/><path d="M7 21h10"/></svg>', 'الباقات'], ['admin', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg>', 'الإدارة'],
+      ['home', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>', 'الرئيسية'], ['tutor', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1"/><circle cx="9" cy="13" r="0.4" fill="currentColor"/><circle cx="15" cy="13" r="0.4" fill="currentColor"/><path d="M9 16.5h6"/></svg>', 'اسأل'], ['plans', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3.5L12 5l5 6.5L21 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8z"/><path d="M7 21h10"/></svg>', 'الباقات'], ['download', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M12 7.5v6"/><path d="m9.5 11 2.5 2.5L14.5 11"/><path d="M10.5 18.5h3"/></svg>', 'التطبيق'], ['admin', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg>', 'الإدارة'],
     ];
     return '<nav class="bottomnav">' + items.map(([id, ic, l]) =>
       '<a href="#/' + id + '" class="' + (active === id ? 'on' : '') + '"><span class="ic">' + ic + '</span>' + l + '</a>').join('') + '</nav>';
+  }
+
+
+  /* --- صفحة تحميل التطبيق --- */
+  const APK_INFO = { file: 'app/zakerly.apk', version: '1.0', buildDate: '2026-11-29', sizeBytes: 77455 };
+  function viewDownload() {
+    const dlIcon = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4.5 18.5h15"/></svg>';
+    const phIcon = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>';
+    const sizeKb = Math.round(APK_INFO.sizeBytes / 1024);
+    const steps = [
+      'حمّل ملف التطبيق من الزر اللي تحت.',
+      'افتح الملف بعد ما يخلص تحميل (من الإشعارات أو من مجلد التنزيلات).',
+      'لو ظهرت رسالة، اضغط "الإعدادات" وفعّل السماح بالتثبيت من هذا المصدر.',
+      'ارجع واضغط "تثبيت" واستنى ثواني.',
+      'افتح "ذاكرلي" من الشاشة الرئيسية وسجّل دخولك بكود الدعوة.'
+    ];
+    document.getElementById('app').innerHTML = header() +
+      '<div class="wrap"><div class="card">' +
+      '<h2 class="center">' + phIcon + ' حمّل تطبيق ذاكرلي</h2>' +
+      '<p class="muted center">نسخة أندرويد تشتغل زي الموقع بالظبط، وتفتح المنصة بضغطة واحدة من الشاشة الرئيسية. لازم إنترنت عشان المحتوى والدردشة.</p>' +
+      '<p class="center mt16"><a class="btn btn-gold" href="' + APK_INFO.file + '" download>' + dlIcon + ' حمّل التطبيق (APK)</a></p>' +
+      '<div class="dl-meta">' +
+      '<div class="dl-meta-row"><span>الإصدار</span><b>' + APK_INFO.version + '</b></div>' +
+      '<div class="dl-meta-row"><span>تاريخ البناء</span><b>' + APK_INFO.buildDate + '</b></div>' +
+      '<div class="dl-meta-row"><span>حجم الملف</span><b>' + sizeKb + ' كيلوبايت (' + APK_INFO.sizeBytes.toLocaleString('en-US') + ' بايت)</b></div>' +
+      '<div class="dl-meta-row"><span>نظام التشغيل</span><b>أندرويد 7.0 أو أحدث</b></div>' +
+      '</div>' +
+      '<h3 class="mt16">خطوات التثبيت</h3>' +
+      '<ol class="dl-steps">' + steps.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>' +
+      '<p class="muted small mt8">رسالة "تثبيت من مصادر غير معروفة" طبيعية لأن التطبيق بيتثبت مباشرة من الموقع مش من متجر Google Play. الملف مبني من نفس كود الموقع المفتوح المصدر.</p>' +
+      '</div></div>' + bottomnav('download');
   }
 
   /* --- بوابة الكود --- */
@@ -438,7 +469,8 @@
       '<label class="lbl">البريد الإلكتروني</label><input class="input" id="g-email" type="email" placeholder="you@example.com" dir="ltr" style="text-align:center">' +
       '<button class="btn btn-gold btn-block mt24" type="submit">ابدأ الرحلة <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 14 9l6.5 2-6.5 2-2 6.5L10 13 3.5 11 10 9l2-6.5z"/></svg></button></form>' +
       (SHOW_DEMO_HINT || DEV_LOCAL ? '<p class="muted small center mt16">للتجربة استخدم: <b dir="ltr">ZAK-2026-1001</b>' + (FB_READY ? '' : ' · وضع تجريبي (فايربيز لسه) ') + '</p>' : '') +
-      '<p class="center mt16"><a class="btn btn-ghost btn-sm" href="#/admin"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> دخول الإدارة</a></p></div>' +
+      '<p class="center mt16"><a class="btn btn-ghost btn-sm" href="#/download"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4.5 18.5h15"/></svg> حمّل تطبيق أندرويد</a></p>' +
+      '<p class="center"><a class="btn btn-ghost btn-sm" href="#/admin"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> دخول الإدارة</a></p></div>' +
       '<div class="feat-grid">' +
       '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3A3 3 0 0 0 6 6.7 3.5 3.5 0 0 0 4 13.5 3.5 3.5 0 0 0 8 20a3 3 0 0 0 4 1V5a3 3 0 0 0-2.5-2z"/><path d="M14.5 3A3 3 0 0 1 18 6.7a3.5 3.5 0 0 1 2 6.8A3.5 3.5 0 0 1 16 20a3 3 0 0 1-4 1"/></svg></div><h3>شرح مبسّط</h3><p>باللهجة المصرية وأمثلة من حياتك</p></div>' +
       '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19V5z"/><path d="M15 9.5a4 4 0 0 1 0 5"/><path d="M17.5 7a8 8 0 0 1 0 10"/></svg></div><h3>شرح بالصوت</h3><p>اسمع الدرس زي مدرس خاص بجد</p></div>' +
@@ -1123,7 +1155,7 @@
     const parts = h.slice(2).split('/');
     const page = parts[0];
     const u = session();
-    if (!u && page !== '' && page !== 'admin') { viewGate(); return; }
+    if (!u && page !== '' && page !== 'admin' && page !== 'download') { viewGate(); return; }
     if (page === '') return viewGate();
     if (page === 'onboarding') return viewOnboarding();
     if (page === 'home') return viewHome();
@@ -1132,6 +1164,7 @@
     if (page === 'tutor') return viewTutor();
     if (page === 'plans') return viewPlans();
     if (page === 'admin') return viewAdmin();
+    if (page === 'download') return viewDownload();
     if (u && !hasAccess() && page !== '') return viewLocked();
     viewGate();
   }
