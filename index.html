@@ -32,6 +32,9 @@ window.zkShowError = function (msg) {
     + (msg ? '<div class="boot-err-detail" dir="ltr">' + String(msg).replace(/</g, '&lt;') + '</div>' : '')
     + '<button class="boot-retry" onclick="location.reload()">إعادة المحاولة</button></div>';
 };
+if (!Object.entries) Object.entries = function (o) { var r = []; for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) r.push([k, o[k]]); return r; };
+if (window.NodeList && !NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;
+window.__zkImport = function (u) { try { return new Function('u', 'return import(u);')(u); } catch (e) { return Promise.reject(e); } };
 setTimeout(function () {
   var a = document.getElementById('app');
   if (a && !a.querySelector('.topbar') && !a.querySelector('.gate-hero') && !a.querySelector('.boot-retry')) {
@@ -39,11 +42,11 @@ setTimeout(function () {
   }
 }, 6000);
 </script>
-<script src="data.js?v=20261129i"></script>
+<script src="data.es5.js?v=20261129j"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=20261129i"></script>
-<script src="app.js?v=20261129i"></script>
+<script src="app.es5.js?v=20261129j"></script>
 </body>
 </html>
