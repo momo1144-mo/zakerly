@@ -1,8 +1,1 @@
-{
-  "versionCode": 5,
-  "versionName": "1.4",
-  "apkUrl": "https://momo1144-mo.github.io/zakerly/app/zakerly.apk",
-  "buildDate": "2026-11-29",
-  "sizeBytes": 1483270,
-  "notes": "دعم أجهزة أندرويد الأقدم: التطبيق بقى شغال على متصفحات الويب فيو القديمة."
-}
+{"versionCode": 6, "versionName": "1.5", "sizeBytes": 1483998, "buildDate": "2026-11-29", "apkUrl": "app/Zakerly-1.5.apk", "notes": "واتساب اشتراك جاهز، نماذج إضافية بدون مفتاح، إصلاحات الواجهة"}

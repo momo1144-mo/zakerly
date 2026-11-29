@@ -62,7 +62,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   }
   function _fbPull() {
     _fbPull = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5() {
-      var snap, st, cs, us, _t4;
+      var snap, st, cs, us, rq, _t4, _t5;
       return _regenerator().w(function (_context5) {
         while (1) switch (_context5.p = _context5.n) {
           case 0:
@@ -97,15 +97,31 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             if (!us.empty) store.set('users', us.docs.map(function (d) {
               return d.data();
             }));
-            _context5.n = 6;
-            break;
-          case 5:
             _context5.p = 5;
-            _t4 = _context5.v;
+            _context5.n = 6;
+            return FB.db.collection('requests').orderBy('ts', 'desc').limit(100).get();
           case 6:
+            rq = _context5.v;
+            if (!rq.empty) store.set('requests', rq.docs.map(function (d) {
+              return Object.assign({
+                _id: d.id
+              }, d.data());
+            }));
+            _context5.n = 8;
+            break;
+          case 7:
+            _context5.p = 7;
+            _t4 = _context5.v;
+          case 8:
+            _context5.n = 10;
+            break;
+          case 9:
+            _context5.p = 9;
+            _t5 = _context5.v;
+          case 10:
             return _context5.a(2);
         }
-      }, _callee5, null, [[1, 5]]);
+      }, _callee5, null, [[5, 7], [1, 9]]);
     }));
     return _fbPull.apply(this, arguments);
   }
@@ -114,7 +130,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   }
   function _fbSignIn() {
     _fbSignIn = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6(email, code) {
-      var _t5;
+      var _t6;
       return _regenerator().w(function (_context6) {
         while (1) switch (_context6.p = _context6.n) {
           case 0:
@@ -132,8 +148,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             break;
           case 3:
             _context6.p = 3;
-            _t5 = _context6.v;
-            if (!(_t5 && (_t5.code === 'auth/user-not-found' || _t5.code === 'auth/invalid-credential' || _t5.code === 'auth/invalid-login-credentials'))) {
+            _t6 = _context6.v;
+            if (!(_t6 && (_t6.code === 'auth/user-not-found' || _t6.code === 'auth/invalid-credential' || _t6.code === 'auth/invalid-login-credentials'))) {
               _context6.n = 5;
               break;
             }
@@ -143,7 +159,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             _context6.n = 6;
             break;
           case 5:
-            throw _t5;
+            throw _t6;
           case 6:
             return _context6.a(2);
         }
@@ -292,7 +308,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         groqRpm: 30,
         groqRpd: 1000,
         adminPin: '1234',
-        voiceEnabled: true
+        voiceEnabled: true,
+        payInfo: 'فودافون كاش على رقم 01278474996'
       });
     }
     var _st0 = store.get('settings');
@@ -332,6 +349,10 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       }
       if (typeof _st0.localModel !== 'string') {
         _st0.localModel = '';
+        _dirty = true;
+      }
+      if (typeof _st0.payInfo !== 'string') {
+        _st0.payInfo = 'فودافون كاش على رقم 01278474996';
         _dirty = true;
       }
       if (_dirty) store.set('settings', _st0);
@@ -553,6 +574,13 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     rpm: 30,
     rpd: 1000
   }, {
+    id: 'pollinations:openai',
+    provider: 'pollinations',
+    model: 'openai',
+    label: 'Pollinations GPT (بدون مفتاح)',
+    rpm: 20,
+    rpd: 0
+  }, {
     id: 'openrouter:openrouter/free',
     provider: 'openrouter',
     model: 'openrouter/free',
@@ -637,6 +665,19 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   }
   function modelExhausted(m) {
     return m.rpd > 0 && modelCalls(m.id) >= m.rpd;
+  }
+  function markProviderExhausted(p) {
+    var st = store.get('settings');
+    var lim = p === 'gemini' ? st.geminiRpd : p === 'groq' ? st.groqRpd : 50;
+    if (!lim) return;
+    var q = quotaAll();
+    var r = q[p] || (q[p] = {
+      calls: 0,
+      fails: 0,
+      lastErr: ''
+    });
+    r.calls = Math.max(r.calls, lim);
+    store.set('quota', q);
   }
   function quotaExhausted(p) {
     var st = store.get('settings');
@@ -882,7 +923,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     var st = store.get('settings');
     var u = session();
     var avail = MODELS.filter(function (m) {
-      return m.provider === 'gemini' && st.geminiKey || m.provider === 'groq' && st.groqKey || m.provider === 'openrouter' && st.orKey;
+      return m.provider === 'gemini' && st.geminiKey || m.provider === 'groq' && st.groqKey || m.provider === 'openrouter' && st.orKey || m.provider === 'pollinations';
     });
     if (st.provider === 'gemini') avail = avail.filter(function (m) {
       return m.provider === 'gemini';
@@ -902,129 +943,206 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     });
     return ordered;
   }
-  function askModel(_x12, _x13, _x14) {
-    return _askModel.apply(this, arguments);
+  function askPollinations(_x12, _x13, _x14) {
+    return _askPollinations.apply(this, arguments);
   }
-  function _askModel() {
-    _askModel = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee1(m, q, history) {
+  function _askPollinations() {
+    _askPollinations = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee1(q, history, model) {
+      var msgs, res, data;
       return _regenerator().w(function (_context1) {
         while (1) switch (_context1.n) {
           case 0:
-            if (!(m.provider === 'gemini')) {
-              _context1.n = 1;
-              break;
-            }
-            return _context1.a(2, askGemini(q, history, m.model));
+            msgs = [{
+              role: 'system',
+              content: systemPrompt()
+            }].concat(history.slice(-6).map(function (m) {
+              return {
+                role: m.role === 'user' ? 'user' : 'assistant',
+                content: m.text
+              };
+            })).concat([{
+              role: 'user',
+              content: q
+            }]);
+            _context1.n = 1;
+            return fetch('https://text.pollinations.ai/openai', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                model: model || 'openai',
+                messages: msgs,
+                max_tokens: 900
+              })
+            });
           case 1:
-            if (!(m.provider === 'groq')) {
+            res = _context1.v;
+            if (res.ok) {
               _context1.n = 2;
               break;
             }
-            return _context1.a(2, askGroq(q, history, m.model));
+            throw new Error('pollinations-' + res.status);
           case 2:
-            return _context1.a(2, askOpenRouter(q, history, m.model));
+            _context1.n = 3;
+            return res.json();
+          case 3:
+            data = _context1.v;
+            if (!(!data.choices || !data.choices[0] || !data.choices[0].message)) {
+              _context1.n = 4;
+              break;
+            }
+            throw new Error('pollinations-empty');
+          case 4:
+            return _context1.a(2, data.choices[0].message.content);
         }
       }, _callee1);
     }));
+    return _askPollinations.apply(this, arguments);
+  }
+  function askModel(_x15, _x16, _x17) {
     return _askModel.apply(this, arguments);
   }
-  function askTutor(_x15, _x16, _x17) {
+  function _askModel() {
+    _askModel = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee10(m, q, history) {
+      return _regenerator().w(function (_context10) {
+        while (1) switch (_context10.n) {
+          case 0:
+            if (!(m.provider === 'gemini')) {
+              _context10.n = 1;
+              break;
+            }
+            return _context10.a(2, askGemini(q, history, m.model));
+          case 1:
+            if (!(m.provider === 'groq')) {
+              _context10.n = 2;
+              break;
+            }
+            return _context10.a(2, askGroq(q, history, m.model));
+          case 2:
+            if (!(m.provider === 'pollinations')) {
+              _context10.n = 3;
+              break;
+            }
+            return _context10.a(2, askPollinations(q, history, m.model));
+          case 3:
+            return _context10.a(2, askOpenRouter(q, history, m.model));
+        }
+      }, _callee10);
+    }));
+    return _askModel.apply(this, arguments);
+  }
+  function askTutor(_x18, _x19, _x20) {
     return _askTutor.apply(this, arguments);
   }
   function _askTutor() {
-    _askTutor = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee10(q, history, task) {
-      var chain, lastErr, _iterator, _step, m, t, lt, _t6, _t7, _t8;
-      return _regenerator().w(function (_context10) {
-        while (1) switch (_context10.p = _context10.n) {
+    _askTutor = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee11(q, history, task) {
+      var chain, lastErr, _iterator, _step, m, t, lt, allOut, _t7, _t8, _t9;
+      return _regenerator().w(function (_context11) {
+        while (1) switch (_context11.p = _context11.n) {
           case 0:
             task = task || 'chat';
             chain = cloudChain(task);
             lastErr = null;
             _iterator = _createForOfIteratorHelper(chain);
-            _context10.p = 1;
+            _context11.p = 1;
             _iterator.s();
           case 2:
             if ((_step = _iterator.n()).done) {
-              _context10.n = 8;
+              _context11.n = 8;
               break;
             }
             m = _step.value;
             if (!modelExhausted(m)) {
-              _context10.n = 3;
+              _context11.n = 3;
               break;
             }
-            return _context10.a(3, 7);
+            return _context11.a(3, 7);
           case 3:
             if (!quotaExhausted(m.provider)) {
-              _context10.n = 4;
+              _context11.n = 4;
               break;
             }
-            return _context10.a(3, 7);
+            return _context11.a(3, 7);
           case 4:
-            _context10.p = 4;
-            _context10.n = 5;
+            _context11.p = 4;
+            _context11.n = 5;
             return askModel(m, q, history);
           case 5:
-            t = _context10.v;
+            t = _context11.v;
             modelHit(m.id, true);
             quotaHit(m.provider, true);
-            return _context10.a(2, {
+            return _context11.a(2, {
               text: t,
               via: m.label
             });
           case 6:
-            _context10.p = 6;
-            _t6 = _context10.v;
-            modelHit(m.id, false, _t6.message);
-            quotaHit(m.provider, false, _t6.message);
-            lastErr = _t6;
+            _context11.p = 6;
+            _t7 = _context11.v;
+            modelHit(m.id, false, _t7.message);
+            quotaHit(m.provider, false, _t7.message);
+            if (/429|rate|quota/i.test(String(_t7 && _t7.message))) markProviderExhausted(m.provider);
+            lastErr = _t7;
           case 7:
-            _context10.n = 2;
+            _context11.n = 2;
             break;
           case 8:
-            _context10.n = 10;
+            _context11.n = 10;
             break;
           case 9:
-            _context10.p = 9;
-            _t7 = _context10.v;
-            _iterator.e(_t7);
+            _context11.p = 9;
+            _t8 = _context11.v;
+            _iterator.e(_t8);
           case 10:
-            _context10.p = 10;
+            _context11.p = 10;
             _iterator.f();
-            return _context10.f(10);
+            return _context11.f(10);
           case 11:
             if (!(typeof ZK.localAsk === 'function')) {
-              _context10.n = 16;
+              _context11.n = 16;
               break;
             }
-            _context10.p = 12;
-            _context10.n = 13;
+            _context11.p = 12;
+            _context11.n = 13;
             return ZK.localAsk(q, history);
           case 13:
-            lt = _context10.v;
+            lt = _context11.v;
             if (!lt) {
-              _context10.n = 14;
+              _context11.n = 14;
               break;
             }
-            return _context10.a(2, {
+            return _context11.a(2, {
               text: lt,
               via: 'النموذج المحلي على جهازك'
             });
           case 14:
-            _context10.n = 16;
+            _context11.n = 16;
             break;
           case 15:
-            _context10.p = 15;
-            _t8 = _context10.v;
-            lastErr = _t8;
+            _context11.p = 15;
+            _t9 = _context11.v;
+            lastErr = _t9;
           case 16:
-            return _context10.a(2, {
+            allOut = chain.length > 0 && chain.every(function (m) {
+              return modelExhausted(m) || quotaExhausted(m.provider);
+            });
+            if (!allOut) {
+              _context11.n = 17;
+              break;
+            }
+            return _context11.a(2, {
+              text: 'النماذج الذكية وصلت لحدّها اليومي دلوقتي. جرب تاني بعد شوية أو بكرة، ودي أقرب إجابة أقدر أطلعها من عندي:\n\n' + askOffline(q),
+              via: 'المحرك الداخلي',
+              err: lastErr && lastErr.message
+            });
+          case 17:
+            return _context11.a(2, {
               text: askOffline(q),
               via: 'المحرك الداخلي',
               err: lastErr && lastErr.message
             });
         }
-      }, _callee10, null, [[12, 15], [4, 6], [1, 9, 10, 11]]);
+      }, _callee11, null, [[12, 15], [4, 6], [1, 9, 10, 11]]);
     }));
     return _askTutor.apply(this, arguments);
   }
@@ -1089,32 +1207,37 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   /* ================= الشاشات ================= */
   function header() {
     var u = session();
-    return '<div class="topbar">' + '<div class="brand"><div class="logo img-tile"><img src="assets/icon-192.png" alt="شعار ذاكرلي"></div><div>ذاكرلي<small>مدرسك الخاص 2026/2027</small></div></div>' + (u ? '<div class="row">' + (u.plan === 'free' ? '<span class="pill teal"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg> تجربة: ' + trialDaysLeft(u.email) + ' يوم</span>' : '<span class="pill">' + esc(plan().name) + '</span>') + '<a class="btn btn-ghost btn-sm" href="#/admin" title="لوحة الإدارة"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> الإدارة</a>' + '<button class="btn btn-ghost btn-sm" onclick="ZK.logout()">خروج</button></div>' : '') + '</div>';
+    return '<div class="topbar">' + '<div class="brand"><div class="logo img-tile"><img src="assets/icon-192.png" alt="شعار ذاكرلي"></div><div>ذاكرلي<small>مدرسك الخاص 2026/2027</small></div></div>' + (u ? '<div class="row">' + (u.plan === 'free' ? '<span class="pill teal"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg> تجربة: ' + trialDaysLeft(u.email) + ' يوم</span>' : '<span class="pill">' + esc(plan().name) + '</span>') + (inStudentShell() ? '' : '<a class="btn btn-ghost btn-sm" href="#/admin" title="لوحة الإدارة"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> الإدارة</a>') + '<button class="btn btn-ghost btn-sm" onclick="ZK.logout()">خروج</button></div>' : '') + '</div>';
   }
   function bottomnav(active) {
     var items = [['home', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>', 'الرئيسية'], ['tutor', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1"/><circle cx="9" cy="13" r="0.4" fill="currentColor"/><circle cx="15" cy="13" r="0.4" fill="currentColor"/><path d="M9 16.5h6"/></svg>', 'اسأل'], ['plans', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3.5L12 5l5 6.5L21 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8z"/><path d="M7 21h10"/></svg>', 'الباقات'], ['download', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M12 7.5v6"/><path d="m9.5 11 2.5 2.5L14.5 11"/><path d="M10.5 18.5h3"/></svg>', 'التطبيق'], ['admin', '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg>', 'الإدارة']];
-    return '<nav class="bottomnav">' + items.map(function (_ref) {
-      var _ref2 = _slicedToArray(_ref, 3),
-        id = _ref2[0],
-        ic = _ref2[1],
-        l = _ref2[2];
+    var shown = inStudentShell() ? items.filter(function (_ref) {
+      var _ref2 = _slicedToArray(_ref, 1),
+        id = _ref2[0];
+      return id !== 'admin';
+    }) : items;
+    return '<nav class="bottomnav">' + shown.map(function (_ref3) {
+      var _ref4 = _slicedToArray(_ref3, 3),
+        id = _ref4[0],
+        ic = _ref4[1],
+        l = _ref4[2];
       return '<a href="#/' + id + '" class="' + (active === id ? 'on' : '') + '"><span class="ic">' + ic + '</span>' + l + '</a>';
     }).join('') + '</nav>';
   }
 
   /* --- صفحة تحميل التطبيق --- */
   var APK_INFO = {
-    file: 'app/zakerly.apk',
-    version: '1.4',
+    file: 'app/Zakerly-1.5.apk',
+    version: '1.5',
     buildDate: '2026-11-29',
-    sizeBytes: 1483270
+    sizeBytes: 1483998
   };
   function viewDownload() {
     var dlIcon = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4.5 18.5h15"/></svg>';
     var phIcon = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>';
     var sizeTxt = APK_INFO.sizeBytes > 1048576 ? Math.round(APK_INFO.sizeBytes / 104857.6) / 10 + ' ميجابايت' : Math.round(APK_INFO.sizeBytes / 1024) + ' كيلوبايت';
     var steps = ['حمّل ملف التطبيق من الزر اللي تحت.', 'افتح الملف بعد ما يخلص تحميل (من الإشعارات أو من مجلد التنزيلات).', 'لو ظهرت رسالة، اضغط "الإعدادات" وفعّل السماح بالتثبيت من هذا المصدر.', 'ارجع واضغط "تثبيت" واستنى ثواني.', 'افتح "ذاكرلي" من الشاشة الرئيسية وسجّل دخولك بكود الدعوة.'];
-    document.getElementById('app').innerHTML = header() + '<div class="wrap"><div class="card">' + '<h2 class="center">' + phIcon + ' حمّل تطبيق ذاكرلي</h2>' + '<p class="muted center">نسخة أندرويد تشتغل زي الموقع بالظبط، وتفتح المنصة بضغطة واحدة من الشاشة الرئيسية. لازم إنترنت عشان المحتوى والدردشة.</p>' + '<p class="center mt16"><a class="btn btn-gold" href="' + APK_INFO.file + '" download>' + dlIcon + ' حمّل التطبيق (APK)</a></p>' + '<div class="dl-meta">' + '<div class="dl-meta-row"><span>الإصدار</span><b>' + APK_INFO.version + '</b></div>' + '<div class="dl-meta-row"><span>تاريخ البناء</span><b>' + APK_INFO.buildDate + '</b></div>' + '<div class="dl-meta-row"><span>حجم الملف</span><b>' + sizeTxt + ' (' + APK_INFO.sizeBytes.toLocaleString('en-US') + ' بايت)</b></div>' + '<div class="dl-meta-row"><span>نظام التشغيل</span><b>أندرويد 7.0 أو أحدث</b></div>' + '</div>' + '<h3 class="mt16">خطوات التثبيت</h3>' + '<ol class="dl-steps">' + steps.map(function (t) {
+    document.getElementById('app').innerHTML = header() + '<div class="wrap"><div class="card">' + '<h2 class="center">' + phIcon + ' حمّل تطبيق ذاكرلي</h2>' + '<p class="muted center">نسخة أندرويد تشتغل زي الموقع بالظبط، وتفتح المنصة بضغطة واحدة من الشاشة الرئيسية. لازم إنترنت عشان المحتوى والدردشة.</p>' + '<p class="center mt16"><a class="btn btn-gold" href="' + APK_INFO.file + '" download>' + dlIcon + ' حمّل التطبيق (APK)</a></p>' + '<div class="dl-meta">' + '<div class="dl-meta-row"><span>الاسم</span><b dir="ltr">Zakerly ' + APK_INFO.version + '</b></div>' + '<div class="dl-meta-row"><span>الإصدار</span><b>' + APK_INFO.version + '</b></div>' + '<div class="dl-meta-row"><span>تاريخ البناء</span><b>' + APK_INFO.buildDate + '</b></div>' + '<div class="dl-meta-row"><span>حجم الملف</span><b>' + sizeTxt + ' (' + APK_INFO.sizeBytes.toLocaleString('en-US') + ' بايت)</b></div>' + '<div class="dl-meta-row"><span>نظام التشغيل</span><b>أندرويد 7.0 أو أحدث</b></div>' + '</div>' + '<h3 class="mt16">خطوات التثبيت</h3>' + '<ol class="dl-steps">' + steps.map(function (t) {
       return '<li>' + t + '</li>';
     }).join('') + '</ol>' + '<p class="muted small mt8">رسالة "تثبيت من مصادر غير معروفة" طبيعية لأن التطبيق بيتثبت مباشرة من الموقع مش من متجر Google Play. الملف مبني من نفس كود الموقع المفتوح المصدر.</p>' + '</div></div>' + bottomnav('download');
     // حدّث بيانات الإصدار من ملف المانيفست لو أحدث
@@ -1126,18 +1249,27 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         APK_INFO.version = v.versionName;
         APK_INFO.sizeBytes = v.sizeBytes || APK_INFO.sizeBytes;
         APK_INFO.buildDate = v.buildDate || APK_INFO.buildDate;
+        APK_INFO.file = v.apkUrl || APK_INFO.file;
         viewDownload();
       }
     }).catch(function () {});
   }
 
+  /* --- داخل تطبيق أندرويد؟ (WebView) --- */
+  var inAppShell = function inAppShell() {
+    return /ZakerlyApp|ZakerlyAdmin|;\s?wv\)/.test(navigator.userAgent || '');
+  };
+  var inStudentShell = function inStudentShell() {
+    return inAppShell() && !/ZakerlyAdmin/.test(navigator.userAgent || '');
+  };
+
   /* --- بوابة الكود --- */
   function viewGate() {
-    app.innerHTML = '<div class="float-shapes">' + '<span style="top:12%;inset-inline-start:6%;font-size:70px;color:#f5c451">أ</span>' + '<span style="top:8%;inset-inline-end:10%;font-size:56px;color:#3fa7f5;animation-delay:.8s">π</span>' + '<span style="bottom:16%;inset-inline-start:12%;font-size:48px;color:#e05c9a;animation-delay:1.6s">ABC</span>' + '<span style="bottom:10%;inset-inline-end:8%;font-size:64px;color:#2fbf8f;animation-delay:.4s">∑</span></div>' + '<div class="gate-hero"><div class="gate-logo"><img src="assets/icon-512.png" alt="شعار ذاكرلي"></div><h1>ذاكر<span>لي</span> <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 1.5 8 12 13l8.5-4.5V15"/><path d="M5.5 10.5V16c0 1.6 2.9 3 6.5 3s6.5-1.4 6.5-3v-5.5"/></svg></h1>' + '<p>مدرسك الخاص بالذكاء الاصطناعي — من أولى ابتدائي لتالتة إعدادي<br>مناهج العام الدراسي 2026/2027</p></div>' + '<div class="card gate-card">' + '<h3 class="center"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="14" r="4.5"/><path d="m11.5 10.5 8-8"/><path d="M17 5l2.5 2.5M14.5 7.5 17 10"/></svg> ادخل بكود الدعوة</h3>' + '<p class="muted small center mt8">الكود بيشتغل مرة واحدة بس مع إيميلك</p>' + '<form onsubmit="ZK.gate(event)">' + '<label class="lbl">كود الدعوة</label><input class="input" id="g-code" placeholder="ZAK-2026-XXXX" dir="ltr" style="text-align:center" autocomplete="off">' + '<label class="lbl">البريد الإلكتروني</label><input class="input" id="g-email" type="email" placeholder="you@example.com" dir="ltr" style="text-align:center">' + '<button class="btn btn-gold btn-block mt24" type="submit">ابدأ الرحلة <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 14 9l6.5 2-6.5 2-2 6.5L10 13 3.5 11 10 9l2-6.5z"/></svg></button></form>' + (SHOW_DEMO_HINT || DEV_LOCAL ? '<p class="muted small center mt16">للتجربة استخدم: <b dir="ltr">ZAK-2026-1001</b>' + (FB_READY ? '' : ' · وضع تجريبي (فايربيز لسه) ') + '</p>' : '') + '<p class="center mt16"><a class="btn btn-ghost btn-sm" href="#/download"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4.5 18.5h15"/></svg> حمّل تطبيق أندرويد</a></p>' + '<p class="center"><a class="btn btn-ghost btn-sm" href="#/admin"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> دخول الإدارة</a></p></div>' + '<div class="feat-grid">' + '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3A3 3 0 0 0 6 6.7 3.5 3.5 0 0 0 4 13.5 3.5 3.5 0 0 0 8 20a3 3 0 0 0 4 1V5a3 3 0 0 0-2.5-2z"/><path d="M14.5 3A3 3 0 0 1 18 6.7a3.5 3.5 0 0 1 2 6.8A3.5 3.5 0 0 1 16 20a3 3 0 0 1-4 1"/></svg></div><h3>شرح مبسّط</h3><p>باللهجة المصرية وأمثلة من حياتك</p></div>' + '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19V5z"/><path d="M15 9.5a4 4 0 0 1 0 5"/><path d="M17.5 7a8 8 0 0 1 0 10"/></svg></div><h3>شرح بالصوت</h3><p>اسمع الدرس زي مدرس خاص بجد</p></div>' + '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8" fill="currentColor"/></svg></div><h3>اختبارات</h3><p>أسئلة سريعة بعد كل درس</p></div>' + '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17.5H6.5A2.5 2.5 0 0 0 4 22V4.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M9 7h7"/></svg></div><h3>منهجك بس</h3><p>محتوى صفّك للعام 2026/2027</p></div></div>';
+    app.innerHTML = '<div class="float-shapes">' + '<span style="top:12%;inset-inline-start:6%;font-size:70px;color:#f5c451">أ</span>' + '<span style="top:8%;inset-inline-end:10%;font-size:56px;color:#3fa7f5;animation-delay:.8s">π</span>' + '<span style="bottom:16%;inset-inline-start:12%;font-size:48px;color:#e05c9a;animation-delay:1.6s">ABC</span>' + '<span style="bottom:10%;inset-inline-end:8%;font-size:64px;color:#2fbf8f;animation-delay:.4s">∑</span></div>' + '<div class="gate-hero"><div class="gate-logo"><img src="assets/icon-512.png" alt="شعار ذاكرلي"></div><h1>ذاكر<span>لي</span> <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 1.5 8 12 13l8.5-4.5V15"/><path d="M5.5 10.5V16c0 1.6 2.9 3 6.5 3s6.5-1.4 6.5-3v-5.5"/></svg></h1>' + '<p>مدرسك الخاص بالذكاء الاصطناعي — من أولى ابتدائي لتالتة إعدادي<br>مناهج العام الدراسي 2026/2027</p></div>' + '<div class="card gate-card">' + '<h3 class="center"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="14" r="4.5"/><path d="m11.5 10.5 8-8"/><path d="M17 5l2.5 2.5M14.5 7.5 17 10"/></svg> ادخل بكود الدعوة</h3>' + '<p class="muted small center mt8">الكود بيشتغل مرة واحدة بس مع إيميلك</p>' + '<form onsubmit="ZK.gate(event)">' + '<label class="lbl">كود الدعوة</label><input class="input" id="g-code" placeholder="ZAK-2026-XXXX" dir="ltr" style="text-align:center" autocomplete="off">' + '<label class="lbl">البريد الإلكتروني</label><input class="input" id="g-email" type="email" placeholder="you@example.com" dir="ltr" style="text-align:center">' + '<button class="btn btn-gold btn-block mt24" type="submit">ابدأ الرحلة <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 14 9l6.5 2-6.5 2-2 6.5L10 13 3.5 11 10 9l2-6.5z"/></svg></button></form>' + (SHOW_DEMO_HINT || DEV_LOCAL ? '<p class="muted small center mt16">للتجربة استخدم: <b dir="ltr">ZAK-2026-1001</b>' + (FB_READY ? '' : ' · وضع تجريبي (فايربيز لسه) ') + '</p>' : '') + (inAppShell() ? '' : '<p class="center mt16"><a class="btn btn-ghost btn-sm" href="#/download"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4.5 18.5h15"/></svg> حمّل تطبيق أندرويد</a></p>') + (inStudentShell() ? '' : '<p class="center"><a class="btn btn-ghost btn-sm" href="#/admin"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> دخول الإدارة</a></p>') + '<div class="feat-grid">' + '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3A3 3 0 0 0 6 6.7 3.5 3.5 0 0 0 4 13.5 3.5 3.5 0 0 0 8 20a3 3 0 0 0 4 1V5a3 3 0 0 0-2.5-2z"/><path d="M14.5 3A3 3 0 0 1 18 6.7a3.5 3.5 0 0 1 2 6.8A3.5 3.5 0 0 1 16 20a3 3 0 0 1-4 1"/></svg></div><h3>شرح مبسّط</h3><p>باللهجة المصرية وأمثلة من حياتك</p></div>' + '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19V5z"/><path d="M15 9.5a4 4 0 0 1 0 5"/><path d="M17.5 7a8 8 0 0 1 0 10"/></svg></div><h3>شرح بالصوت</h3><p>اسمع الدرس زي مدرس خاص بجد</p></div>' + '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8" fill="currentColor"/></svg></div><h3>اختبارات</h3><p>أسئلة سريعة بعد كل درس</p></div>' + '<div class="card feat"><div class="ic"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17.5H6.5A2.5 2.5 0 0 0 4 22V4.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M9 7h7"/></svg></div><h3>منهجك بس</h3><p>محتوى صفّك للعام 2026/2027</p></div></div>';
   }
   window.ZK = window.ZK || {};
   ZK.gate = /*#__PURE__*/function () {
-    var _ref3 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee(e) {
+    var _ref5 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee(e) {
       var code, email, r, cs, us, ss, st0, usLocal, codes, found, users, user, _t, _t2;
       return _regenerator().w(function (_context) {
         while (1) switch (_context.p = _context.n) {
@@ -1207,7 +1339,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               grade: r.user.grade,
               plan: r.user.plan,
               name: r.user.name,
-              trialStart: r.user.trialStart
+              trialStart: r.user.trialStart,
+              code: code
             });
             toast('أهلًا بيك في ذاكرلي!', 'ok');
             location.hash = r.user.grade ? '#/home' : '#/onboarding';
@@ -1264,7 +1397,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               grade: user.grade,
               plan: user.plan,
               name: user.name,
-              trialStart: user.trialStart
+              trialStart: user.trialStart,
+              code: code
             });
             toast('أهلًا بيك في ذاكرلي! <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8L12 3z"/></svg>', 'ok');
             location.hash = user.grade ? '#/home' : '#/onboarding';
@@ -1273,8 +1407,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         }
       }, _callee, null, [[4, 8], [2, 10]]);
     }));
-    return function (_x18) {
-      return _ref3.apply(this, arguments);
+    return function (_x21) {
+      return _ref5.apply(this, arguments);
     };
   }();
   ZK.logout = function () {
@@ -1482,7 +1616,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     }
   };
   ZK.localAsk = /*#__PURE__*/function () {
-    var _ref4 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2(q, history) {
+    var _ref6 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2(q, history) {
       var msgs, res, out;
       return _regenerator().w(function (_context2) {
         while (1) switch (_context2.n) {
@@ -1518,12 +1652,12 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         }
       }, _callee2);
     }));
-    return function (_x19, _x20) {
-      return _ref4.apply(this, arguments);
+    return function (_x22, _x23) {
+      return _ref6.apply(this, arguments);
     };
   }();
   ZK.enableLocal = /*#__PURE__*/function () {
-    var _ref5 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3(modelId) {
+    var _ref7 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3(modelId) {
       var pill, webllm, st, _t3;
       return _regenerator().w(function (_context3) {
         while (1) switch (_context3.p = _context3.n) {
@@ -1581,8 +1715,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         }
       }, _callee3, null, [[3, 6, 7, 8]]);
     }));
-    return function (_x21) {
-      return _ref5.apply(this, arguments);
+    return function (_x24) {
+      return _ref7.apply(this, arguments);
     };
   }();
   function localRow() {
@@ -1678,11 +1812,136 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     app.innerHTML = header() + '<h2 class="center"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3.5L12 5l5 6.5L21 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8z"/><path d="M7 21h10"/></svg> باقات ذاكرلي</h2><p class="muted center small mt8">كل المميزات باشتراك — اختار اللي يناسبك</p>' + '<div class="plan-grid mt24">' + D.PLANS.map(function (p) {
       return '<div class="card plan-card ' + (p.id === 'gold' ? 'hot' : '') + ' ' + (u.plan === p.id ? 'current' : '') + '">' + (p.id === 'gold' ? '<span class="pill">الأكثر تميزًا <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 14 9l6.5 2-6.5 2-2 6.5L10 13 3.5 11 10 9l2-6.5z"/></svg></span>' : '') + '<h3 class="mt8">' + p.name + '</h3>' + '<div class="price" style="color:' + p.color + '">' + (p.price === 0 ? 'مجانًا' : p.price) + '</div>' + '<div class="muted small">' + p.period + '</div>' + '<ul>' + p.features.map(function (f) {
         return '<li>' + f + '</li>';
-      }).join('') + '</ul>' + (u.plan === p.id ? '<button class="btn btn-ghost btn-block" disabled>باقتك الحالية <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5L19.5 7"/></svg></button>' : '<button class="btn btn-ghost btn-block" disabled>متاحة من الإدارة</button>') + '</div>';
-    }).join('') + '</div>' + '<p class="muted small center mt24"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4"/><rect x="5" y="12" width="14" height="9"/><path d="M12 8v13"/><path d="M12 8s-4.5.3-4.5-2.4C7.5 3.5 10.5 3.5 12 8zm0 0s4.5.3 4.5-2.4C16.5 3.5 13.5 3.5 12 8z"/></svg> كل طالب بياخد أسبوعين تجربة كاملة من تفعيل الكود. الاشتراك والترقية بيتموا من إدارة ذاكرلي بس — كلم الأدمن وهو يحوّل حسابك للفضية أو الذهبية.</p>' + bottomnav('plans');
+      }).join('') + '</ul>' + planBtn(p, u) + '</div>';
+    }).join('') + '</div>' + '<p class="muted small center mt24"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4"/><rect x="5" y="12" width="14" height="9"/><path d="M12 8v13"/><path d="M12 8s-4.5.3-4.5-2.4C7.5 3.5 10.5 3.5 12 8zm0 0s4.5.3 4.5-2.4C16.5 3.5 13.5 3.5 12 8z"/></svg> كل طالب بياخد أسبوعين تجربة كاملة من تفعيل الكود. عشان تشترك دوس زرار الباقة — هتفتحلك رسالة واتساب جاهزة بكل بياناتك، دوس إرسال بس والأدمن هيرد عليك.</p>' + bottomnav('plans');
+  }
+
+  /* ---------- الاشتراك: رسالة واتساب جاهزة + سجل طلب في لوحة الإدارة ---------- */
+  var OWNER_WA = '201278474996';
+  function planPrice(p) {
+    return p.price === 0 ? 'مجانًا (تجربة ' + TRIAL_DAYS + ' يوم)' : p.price + ' ' + p.period;
+  }
+  function subscribeMessage(pid) {
+    var u = session() || {};
+    var p = D.PLANS.find(function (x) {
+      return x.id === pid;
+    }) || {
+      name: pid,
+      price: 0,
+      period: ''
+    };
+    var g = D.GRADES.find(function (x) {
+      return x.id === u.grade;
+    });
+    var now = new Date();
+    var when = now.toLocaleDateString('ar-EG') + ' — ' + now.toLocaleTimeString('ar-EG', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    var planLabel = pid === 'free' ? 'اشتراك جديد (انتهاء التجربة المجانية)' : p.name;
+    return ['طلب اشتراك في ذاكرلي', 'الباقة: ' + planLabel, 'السعر: ' + (pid === 'free' ? 'حسب الباقة اللي هنختارها' : planPrice(p)), 'الاسم: ' + (u.name || 'لم يُكتب بعد'), 'الإيميل: ' + (u.email || '-'), 'الكود: ' + (u.code || '-'), 'الصف: ' + (g ? g.label : 'لم يُحدد بعد'), 'الترم: الأول', 'التاريخ: ' + when].join('\n');
+  }
+  function saveRequest(pid) {
+    var u = session() || {};
+    var p = D.PLANS.find(function (x) {
+      return x.id === pid;
+    }) || {
+      name: pid,
+      price: 0,
+      period: ''
+    };
+    var req = {
+      name: u.name || '',
+      email: u.email || '',
+      code: u.code || '',
+      grade: u.grade || '',
+      term: 'الأول',
+      plan: pid,
+      planName: pid === 'free' ? 'اشتراك جديد (انتهاء التجربة)' : p.name,
+      price: pid === 'free' ? 'حسب الباقة' : planPrice(p),
+      ts: Date.now(),
+      status: 'new'
+    };
+    var reqs = store.get('requests', []);
+    reqs.push(req);
+    store.set('requests', reqs);
+    if (fbOn()) FB.db.collection('requests').add(req).then(function (doc) {
+      req._id = doc.id;
+      store.set('requests', store.get('requests', []));
+    }).catch(function () {});
+    return req;
   }
   ZK.subscribe = function (pid) {
-    toast('الاشتراك بيتم من إدارة ذاكرلي — كلم الأدمن', 'err');
+    var u = session();
+    if (!u) {
+      location.hash = '#/';
+      return;
+    }
+    saveRequest(pid);
+    window.open('https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent(subscribeMessage(pid)), '_blank');
+    toast('فتحنا واتساب برسالة جاهزة بكل بياناتك — دوس إرسال بس', 'ok');
+  };
+  function planBtn(p, u) {
+    if (u.plan === p.id) return '<button class="btn btn-ghost btn-block" disabled>باقتك الحالية</button>';
+    if (p.id === 'free') {
+      if (trialActive(u.email)) return '<button class="btn btn-ghost btn-block" disabled>التجربة شغالة — باقي ' + trialDaysLeft(u.email) + ' يوم</button>';
+      return '<button class="btn btn-ghost btn-block" onclick="ZK.subscribe(\'free\')">اطلب اشتراك جديد</button>';
+    }
+    return '<button class="btn btn-gold btn-block" onclick="ZK.subscribe(\'' + p.id + '\')">اشترك عبر واتساب — ' + p.price + ' جنيه/شهر</button>';
+  }
+
+  /* رد جاهز للأدمن على طلب الاشتراك — نفس القالب لكل باقة */
+  function replyTemplate(r) {
+    var pay = (store.get('settings') || {}).payInfo || '';
+    return ['أهلًا ' + (r.name || 'بيك') + '، معاك فريق ذاكرلي.', 'باقتك: ' + r.planName + ' — ' + r.price + '.', 'طريقة الدفع: ' + pay, 'أول ما الدفع يتم هيفعّل حسابك على الإيميل: ' + (r.email || '-'), 'كود التفعيل بتاعك: ' + (r.code || '-'), 'أي سؤال ابعتهولي هنا في أي وقت.'].join('\n');
+  }
+  ZK.copyReply = function (i) {
+    var r = store.get('requests', []).slice().sort(function (a, b) {
+      return b.ts - a.ts;
+    })[i];
+    if (!r) return;
+    var txt = replyTemplate(r);
+    var done = function done() {
+      return toast('اتنسخ الرد — الصقه في واتساب على طول', 'ok');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () {
+      return fallbackCopy(txt, done);
+    });else fallbackCopy(txt, done);
+  };
+  function fallbackCopy(txt, done) {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } catch (e) {}
+    document.body.removeChild(ta);
+    done();
+  }
+  ZK.handleRequest = function (i) {
+    var reqs = store.get('requests', []);
+    var sorted = reqs.slice().sort(function (a, b) {
+      return b.ts - a.ts;
+    });
+    var r = sorted[i];
+    if (!r) return;
+    r.status = 'handled';
+    store.set('requests', reqs);
+    if (fbOn() && r._id) FB.db.collection('requests').doc(r._id).update({
+      status: 'handled'
+    }).catch(function () {});
+    admTab('requests');
+    toast('اتعلّم تم', 'ok');
+  };
+  ZK.savePayInfo = function () {
+    var st = store.get('settings');
+    st.payInfo = $('#pay-info').value.trim();
+    store.set('settings', st);
+    fbWriteSettings(st);
+    toast('اتحفظ سطر الدفع', 'ok');
   };
   function providerMeter(p, label, rpd, rpm) {
     var rec = quotaRec(p).rec;
@@ -1694,13 +1953,13 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   var adminAuthed = false;
   function viewAdmin() {
     if (!adminAuthed) {
-      app.innerHTML = header() + '<div class="card gate-card"><h3 class="center"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> لوحة الإدارة</h3>' + '<p class="muted small center mt8">منطقة خاصة بصاحب المنصة</p>' + '<form onsubmit="ZK.adminLogin(event)"><label class="lbl">الرقم السري</label>' + '<input class="input" id="adm-pin" type="password" inputmode="numeric" style="text-align:center" dir="ltr" placeholder="••••">' + '<button class="btn btn-gold btn-block mt16">دخول</button></form>' + '<p class="muted small center mt16">افتراضي: 1234 — غيّره من تبويب النماذج</p></div>' + bottomnav('admin');
+      app.innerHTML = header() + '<div class="card gate-card"><h3 class="center"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> لوحة الإدارة</h3>' + '<p class="muted small center mt8">منطقة خاصة بصاحب المنصة</p>' + '<form onsubmit="ZK.adminLogin(event)"><label class="lbl">الرقم السري</label>' + '<input class="input" id="adm-pin" type="password" inputmode="numeric" style="text-align:center" dir="ltr" placeholder="••••">' + '<button class="btn btn-gold btn-block mt16">دخول</button></form>' + '<p class="muted small center mt16">افتراضي: 1234 — غيّره من تبويب النماذج</p>' + (inAppShell() ? '' : '<p class="center mt16"><a class="btn btn-ghost btn-sm" href="app/Zakerly-Admin-1.5.apk" download><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7.5 10 4.5 4.5L16.5 10"/><path d="M4.5 18.5h15"/></svg> حمّل تطبيق الإدارة للموبايل</a></p>') + '</div>' + bottomnav('admin');
       return;
     }
-    app.innerHTML = header() + '<div class="row spread"><h2><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> لوحة الإدارة</h2><span class="pill ' + (FB_READY ? 'teal' : 'rose') + '">' + (FB_READY ? '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.2 12 3.5 3.5 0 0 0 7 18.5z"/></svg> فايربيز متصل' : '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.2 12 3.5 3.5 0 0 0 7 18.5z"/></svg> وضع محلي (فايربيز لسه)') + '</span></div>' + '<div class="admin-tabs mt16" id="adm-tabs">' + [['overview', 'نظرة عامة'], ['codes', 'الأكواد'], ['subs', 'الاشتراكات'], ['models', 'النماذج'], ['cloud', 'السحابة'], ['stats', 'الأكثر سؤالًا'], ['curr', 'المنهج']].map(function (_ref6, i) {
-      var _ref7 = _slicedToArray(_ref6, 2),
-        id = _ref7[0],
-        l = _ref7[1];
+    app.innerHTML = header() + '<div class="row spread"><h2><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> لوحة الإدارة</h2><span class="pill ' + (FB_READY ? 'teal' : 'rose') + '">' + (FB_READY ? '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.2 12 3.5 3.5 0 0 0 7 18.5z"/></svg> فايربيز متصل' : '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.2 12 3.5 3.5 0 0 0 7 18.5z"/></svg> وضع محلي (فايربيز لسه)') + '</span></div>' + '<div class="admin-tabs mt16" id="adm-tabs">' + [['overview', 'نظرة عامة'], ['requests', 'طلبات الاشتراك'], ['codes', 'الأكواد'], ['subs', 'الاشتراكات'], ['models', 'النماذج'], ['cloud', 'السحابة'], ['stats', 'الأكثر سؤالًا'], ['curr', 'المنهج']].map(function (_ref8, i) {
+      var _ref9 = _slicedToArray(_ref8, 2),
+        id = _ref9[0],
+        l = _ref9[1];
       return '<button class="' + (i === 0 ? 'on' : '') + '" data-tab="' + id + '" onclick="ZK.admTab(\'' + id + '\',this)">' + l + '</button>';
     }).join('') + '</div>' + '<div id="adm-body"></div>' + bottomnav('admin');
     admTab('overview');
@@ -1709,6 +1968,11 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     e.preventDefault();
     if ($('#adm-pin').value === store.get('settings').adminPin) {
       adminAuthed = true;
+      if (fbOn() && !FB.auth.currentUser) {
+        FB.auth.signInAnonymously().then(function () {
+          return fbPull();
+        }).catch(function () {});
+      } else if (fbOn()) fbPull();
       viewAdmin();
     } else toast('الرقم السري غلط', 'err');
   };
@@ -1747,6 +2011,21 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         offline: 'المحرك الداخلي'
       }[st.provider] + '</b></div>' + '<div class="mt8 row spread"><span>مفتاح Gemini</span><b>' + (st.geminiKey ? '<span class="dot dot-g"></span> موجود' : '<span class="dot dot-r"></span> مش موجود') + '</b></div>' + '<div class="mt8 row spread"><span>مفتاح Groq</span><b>' + (st.groqKey ? '<span class="dot dot-g"></span> موجود' : '<span class="dot dot-r"></span> مش موجود') + '</b></div>' + '<div class="mt8 row spread"><span>المحرك الداخلي (بدون مفتاح)</span><b><span class="dot dot-g"></span> جاهز دايمًا</b></div>' + '<div class="mt8 row spread"><span>الصوت</span><b>' + (st.voiceEnabled ? '<span class="dot dot-g"></span> شغال' : '<span class="dot dot-r"></span> متوقف') + '</b></div></div>';
     }
+    if (tab === 'requests') {
+      var reqs = store.get('requests', []).slice().sort(function (a, b) {
+        return b.ts - a.ts;
+      });
+      var fresh = reqs.filter(function (r) {
+        return r.status === 'new';
+      });
+      body.innerHTML = '<div class="card"><div class="row spread"><h3>طلبات الاشتراك</h3><span class="pill ' + (fresh.length ? '' : 'gray') + '">' + fresh.length + ' جديد</span></div>' + '<p class="muted small mt8">كل ما طالب يدوس اشترك، الطلب بيوصل هنا وبرسالة واتساب جاهزة على رقمك. دوس نسخ الرد والصقه له في واتساب، وبعد ما تخلصه دوس تم.</p>' + '<label class="lbl mt16">سطر طريقة الدفع في الرد الجاهز</label>' + '<div class="row"><input class="input" id="pay-info" value="' + esc((store.get('settings') || {}).payInfo || '') + '" placeholder="مثال: فودافون كاش على 01278474996">' + '<button class="btn btn-ghost btn-sm" onclick="ZK.savePayInfo()">حفظ</button></div></div>' + (reqs.length ? '' : '<div class="card mt16 center muted">لسه مفيش طلبات اشتراك.</div>') + reqs.map(function (r, i) {
+        var g = D.GRADES.find(function (x) {
+          return x.id === r.grade;
+        });
+        return '<div class="card mt16" style="' + (r.status === 'new' ? '' : 'opacity:.55') + '">' + '<div class="row spread"><b>' + esc(r.name || r.email || 'طالب') + '</b><span class="pill ' + (r.status === 'new' ? '' : 'teal') + '">' + (r.status === 'new' ? 'جديد' : 'تم') + '</span></div>' + '<div class="small mt8">الباقة: <b>' + esc(r.planName || r.plan) + '</b> — ' + esc(r.price || '') + '</div>' + '<div class="small muted mt8">الإيميل: ' + esc(r.email || '-') + ' · الكود: ' + esc(r.code || '-') + '</div>' + '<div class="small muted">الصف: ' + (g ? g.label : r.grade || '-') + ' · الترم: ' + esc(r.term || 'الأول') + ' · ' + new Date(r.ts).toLocaleString('ar-EG') + '</div>' + '<div class="row mt16"><button class="btn btn-gold btn-sm" onclick="ZK.copyReply(' + i + ')">نسخ الرد الجاهز</button>' + (r.status === 'new' ? '<button class="btn btn-ghost btn-sm" onclick="ZK.handleRequest(' + i + ')">تم</button>' : '') + '</div>' + '<div class="small muted mt8" style="white-space:pre-wrap;border-top:1px solid var(--line);padding-top:8px">' + esc(replyTemplate(r)) + '</div></div>';
+      }).join('');
+      return;
+    }
     if (tab === 'codes') {
       body.innerHTML = '<div class="card"><div class="row spread"><h3><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="14" r="4.5"/><path d="m11.5 10.5 8-8"/><path d="M17 5l2.5 2.5M14.5 7.5 17 10"/></svg> أكواد الدعوة</h3>' + '<button class="btn btn-gold btn-sm" onclick="ZK.genCodes()">+ ولّد 10 أكواد</button></div>' + '<p class="muted small mt8">كل كود بيشتغل مرة واحدة بس مع أول إيميل يدخل بيه</p>' + '<div class="mt16" style="overflow-x:auto"><table class="tbl"><tr><th>الكود</th><th>الحالة</th><th>الإيميل</th></tr>' + codes.map(function (c, i) {
         return '<tr><td dir="ltr"><b>' + c.code + '</b></td><td>' + (c.used ? '<span class="pill rose">مستخدم</span>' : '<span class="pill teal">متاح</span>') + '</td><td dir="ltr" class="muted">' + (c.email || '—') + '</td></tr>';
@@ -1764,10 +2043,10 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       }).join('') + '</table></div>' : '<p class="muted mt16">لسه مفيش طلاب مسجلين.</p>') + '</div>';
     }
     if (tab === 'models') {
-      body.innerHTML = '<div class="card"><h3><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3A3 3 0 0 0 6 6.7 3.5 3.5 0 0 0 4 13.5 3.5 3.5 0 0 0 8 20a3 3 0 0 0 4 1V5a3 3 0 0 0-2.5-2z"/><path d="M14.5 3A3 3 0 0 1 18 6.7a3.5 3.5 0 0 1 2 6.8A3.5 3.5 0 0 1 16 20a3 3 0 0 1-4 1"/></svg> نماذج الذكاء الاصطناعي</h3>' + '<p class="muted small mt8">التعليمات: المفاتيح المجانية من <b dir="ltr">aistudio.google.com</b> (جيميني) و <b dir="ltr">console.groq.com</b> (جروك). لو مفيش مفاتيح أو خلصت، المحرك الداخلي بيشتغل تلقائيًا من غير أي مفتاح.</p>' + '<label class="lbl">وضع التشغيل</label>' + '<select class="input" id="m-provider">' + [['auto', 'تلقائي: جرب المفاتيح الأول ثم الاحتياطي'], ['gemini', 'Gemini فقط'], ['groq', 'Groq فقط'], ['offline', 'المحرك الداخلي فقط (بدون مفاتيح)']].map(function (_ref8) {
-        var _ref9 = _slicedToArray(_ref8, 2),
-          v = _ref9[0],
-          l = _ref9[1];
+      body.innerHTML = '<div class="card"><h3><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3A3 3 0 0 0 6 6.7 3.5 3.5 0 0 0 4 13.5 3.5 3.5 0 0 0 8 20a3 3 0 0 0 4 1V5a3 3 0 0 0-2.5-2z"/><path d="M14.5 3A3 3 0 0 1 18 6.7a3.5 3.5 0 0 1 2 6.8A3.5 3.5 0 0 1 16 20a3 3 0 0 1-4 1"/></svg> نماذج الذكاء الاصطناعي</h3>' + '<p class="muted small mt8">التعليمات: المفاتيح المجانية من <b dir="ltr">aistudio.google.com</b> (جيميني) و <b dir="ltr">console.groq.com</b> (جروك). لو مفيش مفاتيح أو خلصت، المحرك الداخلي بيشتغل تلقائيًا من غير أي مفتاح.</p>' + '<label class="lbl">وضع التشغيل</label>' + '<select class="input" id="m-provider">' + [['auto', 'تلقائي: جرب المفاتيح الأول ثم الاحتياطي'], ['gemini', 'Gemini فقط'], ['groq', 'Groq فقط'], ['offline', 'المحرك الداخلي فقط (بدون مفاتيح)']].map(function (_ref0) {
+        var _ref1 = _slicedToArray(_ref0, 2),
+          v = _ref1[0],
+          l = _ref1[1];
         return '<option value="' + v + '" ' + (st.provider === v ? 'selected' : '') + '>' + l + '</option>';
       }).join('') + '</select>' + '<label class="lbl">مفتاح Gemini المجاني</label><input class="input" id="m-gemini" dir="ltr" placeholder="AIza..." value="' + esc(st.geminiKey) + '">' + '<label class="lbl">مفتاح Groq المجاني</label><input class="input" id="m-groq" dir="ltr" placeholder="gsk_..." value="' + esc(st.groqKey) + '">' + '<label class="lbl">مفتاح OpenRouter المجاني (اختياري — ٥٠ طلب/يوم بدون بطاقة)</label><input class="input" id="m-or" dir="ltr" placeholder="sk-or-..." value="' + esc(st.orKey || '') + '">' + '<div class="card mt16" style="background:rgba(255,255,255,.03)"><h4 class="gold-text">النموذج الافتراضي لكل مهمة</h4>' + '<p class="muted small mt8">التلقائي بيجرب النماذج بالترتيب وبينقل للي بعده عند امتلاء الحصة أو أي خطأ.</p>' + ['explain', 'chat', 'quiz'].map(function (t) {
         return '<div class="row mt8 spread"><span>' + {
@@ -1809,10 +2088,10 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         var gl = (D.GRADES.find(function (x) {
           return x.id === g;
         }) || {}).short || g;
-        return '<div class="mt16"><b>' + gl + '</b> — الأكثر: <span class="gold-text">' + (D.SUBJECTS[entries[0][0]] ? D.SUBJECTS[entries[0][0]].name : 'عام') + '</span>' + entries.map(function (_ref0) {
-          var _ref1 = _slicedToArray(_ref0, 2),
-            s = _ref1[0],
-            c = _ref1[1];
+        return '<div class="mt16"><b>' + gl + '</b> — الأكثر: <span class="gold-text">' + (D.SUBJECTS[entries[0][0]] ? D.SUBJECTS[entries[0][0]].name : 'عام') + '</span>' + entries.map(function (_ref10) {
+          var _ref11 = _slicedToArray(_ref10, 2),
+            s = _ref11[0],
+            c = _ref11[1];
           return '<div class="bar-row"><div class="nm">' + (D.SUBJECTS[s] ? D.SUBJECTS[s].name : 'عام') + '</div>' + '<div class="bar-track"><div class="bar-fill" style="width:' + Math.round(c / max * 100) + '%"></div></div><div class="ct">' + c + '</div></div>';
         }).join('') + '</div>';
       }).join('') : '<p class="muted mt16">لسه مفيش أسئلة. أول ما الطلاب يسألوا، التحليل هيظهر هنا.</p>') + '</div>' + (qs.length ? '<div class="card mt16"><h3><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg> آخر الأسئلة</h3>' + qs.slice(-6).reverse().map(function (q) {
@@ -1988,7 +2267,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   /* --- شاشة القفل بعد انتهاء التجربة --- */
   function viewLocked() {
     var u = session();
-    app.innerHTML = header() + '<div class="card center" style="max-width:480px;margin:40px auto 0">' + '<div style="font-size:52px"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg></div>' + '<h2 class="mt8">الفترة التجريبية خلصت</h2>' + '<p class="muted mt8">استمتعت بـ ' + TRIAL_DAYS + ' يوم مجانًا في ذاكرلي. عشان تكمل مذاكرة، اختار باقتك <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3.5L12 5l5 6.5L21 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8z"/><path d="M7 21h10"/></svg></p>' + '<button class="btn btn-gold btn-block mt24" onclick="ZK.go(\'#/plans\')">شوف الباقات</button>' + '<button class="btn btn-ghost btn-block mt8" onclick="ZK.logout()">خروج</button></div>';
+    app.innerHTML = header() + '<div class="card center" style="max-width:480px;margin:40px auto 0">' + '<div style="font-size:52px"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg></div>' + '<h2 class="mt8">الفترة التجريبية خلصت</h2>' + '<p class="muted mt8">استمتعت بـ ' + TRIAL_DAYS + ' يوم مجانًا في ذاكرلي. عشان تكمل مذاكرة، اختار باقتك <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3.5L12 5l5 6.5L21 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8z"/><path d="M7 21h10"/></svg></p>' + '<button class="btn btn-gold btn-block mt24" onclick="ZK.subscribe(\'silver\')">اشترك في الفضية — 49 جنيه/شهر</button>' + '<button class="btn btn-gold btn-block mt8" onclick="ZK.subscribe(\'gold\')">اشترك في الذهبية — 99 جنيه/شهر</button>' + '<button class="btn btn-ghost btn-block mt8" onclick="ZK.go(\'#/plans\')">شوف الباقات</button>' + '<button class="btn btn-ghost btn-block mt8" onclick="ZK.logout()">خروج</button></div>';
   }
 
   /* ---------- الراوتر ---------- */
@@ -2005,7 +2284,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       email: 'demo@zakerly.app',
       grade: 'm2',
       plan: 'free',
-      name: 'ياسين'
+      name: 'ياسين',
+      code: 'ZAK-2026-DEMO'
     });
     var users = store.get('users', []);
     if (!users.find(function (x) {
