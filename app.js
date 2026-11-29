@@ -112,6 +112,8 @@
   /* ---------- الفترة التجريبية: أسبوعين من تفعيل الكود ---------- */
   const TRIAL_DAYS = 14;
   function trialStart(email) {
+    const s = session();
+    if (s && s.email === email && s.trialStart) return s.trialStart;
     const u = store.get('users', []).find(x => x.email === email);
     return u && u.trialStart ? u.trialStart : null;
   }
@@ -497,7 +499,10 @@
           const ss = await FB.db.collection('settings').doc('shared').get();
           if (ss.exists) { const st0 = store.get('settings', {}); store.set('settings', Object.assign(st0, ss.data())); }
         } catch (e) {}
-        saveSession({ email, grade: r.user.grade, plan: r.user.plan, name: r.user.name });
+        const usLocal = store.get('users', []).filter(x => x.email !== email);
+        usLocal.push(r.user);
+        store.set('users', usLocal);
+        saveSession({ email, grade: r.user.grade, plan: r.user.plan, name: r.user.name, trialStart: r.user.trialStart });
         toast('أهلًا بيك في ذاكرلي!', 'ok');
         location.hash = r.user.grade ? '#/home' : '#/onboarding';
         return;
@@ -514,7 +519,7 @@
     let user = users.find(x => x.email === email);
     if (!user) { user = { email, name: '', grade: null, plan: 'free', joined: Date.now(), trialStart: Date.now() }; users.push(user); store.set('users', users); }
     if (!user.trialStart) { user.trialStart = Date.now(); store.set('users', users); }
-    saveSession({ email, grade: user.grade, plan: user.plan, name: user.name });
+    saveSession({ email, grade: user.grade, plan: user.plan, name: user.name, trialStart: user.trialStart });
     toast('أهلًا بيك في ذاكرلي! <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8L12 3z"/></svg>', 'ok');
     location.hash = user.grade ? '#/home' : '#/onboarding';
   };
@@ -1155,6 +1160,17 @@
     const parts = h.slice(2).split('/');
     const page = parts[0];
     const u = session();
+    // جلسات قديمة بدون trialStart: هات نسختها من فايربيز مرة واحدة
+    if (u && !u.trialStart && fbOn()) {
+      FB.db.collection('users').doc(u.email).get().then(d => {
+        if (d.exists && d.data().trialStart) {
+          const s2 = session(); if (!s2 || s2.trialStart) return;
+          s2.trialStart = d.data().trialStart; saveSession(s2);
+          const us = store.get('users', []).filter(x => x.email !== s2.email); us.push(d.data()); store.set('users', us);
+          route();
+        }
+      }).catch(() => {});
+    }
     if (!u && page !== '' && page !== 'admin' && page !== 'download') { viewGate(); return; }
     if (page === '') return viewGate();
     if (page === 'onboarding') return viewOnboarding();
