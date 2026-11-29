@@ -27,6 +27,10 @@
         provider: 'auto', // auto | gemini | groq | offline
         geminiKey: '', geminiModel: 'gemini-3.5-flash-lite',
         groqKey: '', groqModel: 'openai/gpt-oss-120b',
+        orKey: '',
+        modelFor: { explain: 'auto', chat: 'auto', quiz: 'auto' },
+        gradeModel: {},
+        localModel: '',
         // حدود الباقة المجانية (طلب/دقيقة، طلب/يوم) — تتأكد من صفحة المزود بعد إنشاء المفاتيح
         geminiRpm: 15, geminiRpd: 500,
         groqRpm: 30, groqRpd: 1000,
@@ -39,6 +43,10 @@
       let _dirty = false;
       if (_st0.geminiModel === 'gemini-2.5-flash') { _st0.geminiModel = 'gemini-3.5-flash-lite'; if (!_st0.geminiRpm) { _st0.geminiRpm = 15; _st0.geminiRpd = 500; } _dirty = true; }
       if (_st0.groqModel === 'llama-3.1-8b-instant') { _st0.groqModel = 'openai/gpt-oss-120b'; if (!_st0.groqRpm) { _st0.groqRpm = 30; _st0.groqRpd = 1000; } _dirty = true; }
+      if (!_st0.modelFor) { _st0.modelFor = { explain: 'auto', chat: 'auto', quiz: 'auto' }; _dirty = true; }
+      if (!_st0.gradeModel) { _st0.gradeModel = {}; _dirty = true; }
+      if (typeof _st0.orKey !== 'string') { _st0.orKey = ''; _dirty = true; }
+      if (typeof _st0.localModel !== 'string') { _st0.localModel = ''; _dirty = true; }
       if (_dirty) store.set('settings', _st0);
     }
     if (!store.get('questions')) store.set('questions', []);
@@ -137,31 +145,56 @@
     return p;
   }
 
-  /* عداد الاستخدام اليومي لكل مزود — بيتصفّر كل يوم */
-  function quotaRec(p) {
+  /* سجل النماذج المجانية المعتمدة — الأرقام من صفحات حدود المزودين (آخر تحقق 29 نوفمبر 2026) */
+  const MODELS = [
+    { id: 'gemini:gemini-3.5-flash-lite', provider: 'gemini', model: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', rpm: 15, rpd: 500 },
+    { id: 'gemini:gemini-3.1-flash-lite', provider: 'gemini', model: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite', rpm: 15, rpd: 500 },
+    { id: 'gemini:gemini-3.6-flash', provider: 'gemini', model: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', rpm: 5, rpd: 20 },
+    { id: 'gemini:gemini-3.8-flash', provider: 'gemini', model: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', rpm: 5, rpd: 20 },
+    { id: 'groq:openai/gpt-oss-120b', provider: 'groq', model: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Groq)', rpm: 30, rpd: 1000 },
+    { id: 'groq:openai/gpt-oss-20b', provider: 'groq', model: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B (Groq)', rpm: 30, rpd: 1000 },
+    { id: 'groq:allam-2-7b', provider: 'groq', model: 'allam-2-7b', label: 'ALLaM 7B عربي (Groq)', rpm: 30, rpd: 7000 },
+    { id: 'groq:qwen/qwen3.8-27b', provider: 'groq', model: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B (Groq)', rpm: 30, rpd: 1000 },
+    { id: 'openrouter:openrouter/free', provider: 'openrouter', model: 'openrouter/free', label: 'OpenRouter المجاني (تلقائي)', rpm: 20, rpd: 50 },
+  ];
+  const modelById = (id) => MODELS.find(m => m.id === id);
+
+  /* عداد الاستخدام اليومي لكل نموذج ومزود — بيتصفّر كل يوم */
+  function quotaAll() {
     const today = new Date().toISOString().slice(0, 10);
     let q = store.get('quota');
-    if (q.day !== today) q = { day: today, gemini: { calls: 0, fails: 0, lastErr: '' }, groq: { calls: 0, fails: 0, lastErr: '' } };
-    return { q, rec: q[p] };
+    if (!q || q.day !== today) q = { day: today, gemini: { calls: 0, fails: 0, lastErr: '' }, groq: { calls: 0, fails: 0, lastErr: '' }, openrouter: { calls: 0, fails: 0, lastErr: '' }, models: {} };
+    if (!q.models) q.models = {};
+    if (!q.openrouter) q.openrouter = { calls: 0, fails: 0, lastErr: '' };
+    return q;
   }
+  function quotaRec(p) { const q = quotaAll(); return { q, rec: q[p] || (q[p] = { calls: 0, fails: 0, lastErr: '' }) }; }
   function quotaHit(p, ok, err) {
     const { q, rec } = quotaRec(p);
     if (ok) rec.calls++; else { rec.fails++; rec.lastErr = String(err || '').slice(0, 60); }
     store.set('quota', q);
   }
+  function modelHit(id, ok, err) {
+    const q = quotaAll();
+    const r = q.models[id] || (q.models[id] = { calls: 0, fails: 0, lastErr: '' });
+    if (ok) r.calls++; else { r.fails++; r.lastErr = String(err || '').slice(0, 60); }
+    store.set('quota', q);
+  }
+  function modelCalls(id) { const r = quotaAll().models[id]; return r ? r.calls : 0; }
+  function modelExhausted(m) { return m.rpd > 0 && modelCalls(m.id) >= m.rpd; }
   function quotaExhausted(p) {
     const st = store.get('settings');
-    const lim = p === 'gemini' ? st.geminiRpd : st.groqRpd;
+    const lim = p === 'gemini' ? st.geminiRpd : p === 'groq' ? st.groqRpd : 50;
     if (!lim) return false;
     return quotaRec(p).rec.calls >= lim;
   }
 
-  async function askGemini(q, history) {
+  async function askGemini(q, history, model) {
     const st = store.get('settings');
     if (!st.geminiKey) throw new Error('no-key');
     const contents = history.slice(-6).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
     contents.push({ role: 'user', parts: [{ text: q }] });
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + st.geminiModel + ':generateContent?key=' + st.geminiKey, {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (model || st.geminiModel) + ':generateContent?key=' + st.geminiKey, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt() }] }, contents }),
     });
@@ -170,7 +203,7 @@
     return data.candidates[0].content.parts.map(p => p.text).join('');
   }
 
-  async function askGroq(q, history) {
+  async function askGroq(q, history, model) {
     const st = store.get('settings');
     if (!st.groqKey) throw new Error('no-key');
     const msgs = [{ role: 'system', content: systemPrompt() }]
@@ -178,10 +211,26 @@
       .concat([{ role: 'user', content: q }]);
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + st.groqKey },
-      body: JSON.stringify(Object.assign({ model: st.groqModel, messages: msgs, max_tokens: 900 }, /^openai\/gpt-oss/.test(st.groqModel) ? { reasoning_effort: 'low' } : {})),
+      body: JSON.stringify(Object.assign({ model: model || st.groqModel, messages: msgs, max_tokens: 900 }, /^openai\/gpt-oss/.test(model || st.groqModel) ? { reasoning_effort: 'low' } : {})),
     });
     if (!res.ok) throw new Error('groq-' + res.status);
     const data = await res.json();
+    return data.choices[0].message.content;
+  }
+
+  async function askOpenRouter(q, history, model) {
+    const st = store.get('settings');
+    if (!st.orKey) throw new Error('no-key');
+    const msgs = [{ role: 'system', content: systemPrompt() }]
+      .concat(history.slice(-6).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })))
+      .concat([{ role: 'user', content: q }]);
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + st.orKey },
+      body: JSON.stringify({ model: model || 'openrouter/free', messages: msgs, max_tokens: 900 }),
+    });
+    if (!res.ok) throw new Error('openrouter-' + res.status);
+    const data = await res.json();
+    if (!data.choices || !data.choices[0]) throw new Error('openrouter-empty');
     return data.choices[0].message.content;
   }
 
@@ -212,25 +261,51 @@
       'أو اختار درس من صفحة المادة وأنا أشرحهولك كامل. \n\nلما الأدمن يضيف مفتاح Gemini أو Groq المجاني من لوحة الإدارة، هجاوب على أي سؤال مباشرة.';
   }
 
-  async function askTutor(q, history) {
+  /* ترتيب تجربة النماذج: الافتراضي المختار أولًا، ثم الباقي، ثم النموذج المحلي، وأخيرًا المحرك الداخلي */
+  function cloudChain(task) {
     const st = store.get('settings');
-    // الذهبية: أولوية Gemini (أقوى نموذج) — غيرها: Groq الأسرع أولًا
-    const preferred = isPaid() && session().plan === 'gold' ? ['gemini', 'groq', 'offline'] : ['groq', 'gemini', 'offline'];
-    const chain = st.provider === 'auto' ? preferred : [st.provider, 'offline'];
+    const u = session();
+    let avail = MODELS.filter(m =>
+      (m.provider === 'gemini' && st.geminiKey) ||
+      (m.provider === 'groq' && st.groqKey) ||
+      (m.provider === 'openrouter' && st.orKey));
+    if (st.provider === 'gemini') avail = avail.filter(m => m.provider === 'gemini');
+    else if (st.provider === 'groq') avail = avail.filter(m => m.provider === 'groq');
+    else if (st.provider === 'offline') avail = [];
+    const pref = (u && st.gradeModel && st.gradeModel[u.grade]) || (st.modelFor && st.modelFor[task]) || 'auto';
+    const ordered = [];
+    if (pref && pref !== 'auto') { const pm = modelById(pref); if (pm) ordered.push(pm); }
+    avail.forEach(m => { if (!ordered.find(x => x.id === m.id)) ordered.push(m); });
+    return ordered;
+  }
+
+  async function askModel(m, q, history) {
+    if (m.provider === 'gemini') return askGemini(q, history, m.model);
+    if (m.provider === 'groq') return askGroq(q, history, m.model);
+    return askOpenRouter(q, history, m.model);
+  }
+
+  async function askTutor(q, history, task) {
+    task = task || 'chat';
+    const chain = cloudChain(task);
     let lastErr = null;
-    for (const p of chain) {
+    for (const m of chain) {
+      if (modelExhausted(m)) continue;
+      if (quotaExhausted(m.provider)) continue;
       try {
-        if (p === 'gemini') {
-          if (quotaExhausted('gemini')) continue;
-          try { const t = await askGemini(q, history); quotaHit('gemini', true); return { text: t, via: 'Gemini' }; }
-          catch (e) { quotaHit('gemini', false, e.message); throw e; }
-        }
-        if (p === 'groq') {
-          if (quotaExhausted('groq')) continue;
-          try { const t = await askGroq(q, history); quotaHit('groq', true); return { text: t, via: 'Groq' }; }
-          catch (e) { quotaHit('groq', false, e.message); throw e; }
-        }
-        return { text: askOffline(q), via: 'المحرك الداخلي' };
+        const t = await askModel(m, q, history);
+        modelHit(m.id, true); quotaHit(m.provider, true);
+        return { text: t, via: m.label };
+      } catch (e) {
+        modelHit(m.id, false, e.message); quotaHit(m.provider, false, e.message);
+        lastErr = e;
+      }
+    }
+    // النموذج المحلي على الجهاز (لو متفعّل وجاهز) قبل المحرك الداخلي
+    if (typeof ZK.localAsk === 'function') {
+      try {
+        const lt = await ZK.localAsk(q, history);
+        if (lt) return { text: lt, via: 'النموذج المحلي على جهازك' };
       } catch (e) { lastErr = e; }
     }
     return { text: askOffline(q), via: 'المحرك الداخلي', err: lastErr && lastErr.message };
@@ -498,6 +573,60 @@
     setTimeout(() => ZK.go('#/subject/' + s), 900);
   };
 
+  /* --- النماذج المحلية على الجهاز (WebGPU) — بدون مفاتيح، وبدون إنترنت بعد أول تحميل --- */
+  const LOCAL_MODELS = [
+    { id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', label: 'خفيف', size: '٣٥٠ ميجا' },
+    { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'أقوى', size: '٩٠٠ ميجا' },
+  ];
+  const localAI = { engine: null, readyId: '', loading: false };
+  const localSupported = () => { try { return typeof navigator !== 'undefined' && 'gpu' in navigator; } catch (e) { return false; } };
+
+  ZK.localAsk = async function (q, history) {
+    if (!localAI.engine) return null;
+    const msgs = [{ role: 'system', content: systemPrompt() }]
+      .concat(history.slice(-4).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })))
+      .concat([{ role: 'user', content: q }]);
+    const res = await localAI.engine.chat.completions.create({ messages: msgs, max_tokens: 400, temperature: 0.3 });
+    const out = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content;
+    return out || null;
+  };
+
+  ZK.enableLocal = async function (modelId) {
+    if (localAI.loading || localAI.engine) return;
+    if (!localSupported()) { toast('جهازك مش بيدعم WebGPU — النموذج المحلي مش هينفع هنا، بس المحرك الداخلي شغال دايمًا', 'err'); return; }
+    localAI.loading = true;
+    const pill = $('#engine-pill');
+    try {
+      const webllm = await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2/+esm');
+      if (pill) pill.textContent = 'بيتحضر...';
+      localAI.engine = await webllm.CreateMLCEngine(modelId, {
+        initProgressCallback: (p) => {
+          const pct = p && typeof p.progress === 'number' ? Math.round(p.progress * 100) : 0;
+          if (pill) pill.textContent = 'بيتحمل ' + pct + '٪';
+        },
+      });
+      localAI.readyId = modelId;
+      const st = store.get('settings'); st.localModel = modelId; store.set('settings', st);
+      toast('النموذج المحلي جاهز على جهازك — بيشتغل حتى من غير إنترنت', 'ok');
+      viewTutor();
+    } catch (e) {
+      localAI.engine = null;
+      toast('النموذج المحلي متاحش على الجهاز ده دلوقتي — هنكمل بالمحرك الداخلي', 'err');
+    } finally {
+      localAI.loading = false;
+      if (pill && !localAI.engine) pill.textContent = 'جاهز';
+    }
+  };
+
+  function localRow() {
+    const chip = '<svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>';
+    if (localAI.engine) return '<div class="row mt8"><span class="pill teal">' + chip + ' النموذج المحلي جاهز على جهازك</span></div>';
+    if (!localSupported()) return '<p class="muted small mt8">جهازك مش بيدعم النماذج المحلية (WebGPU غير متوفر في المتصفح ده) — مش مشكلة: الشرح بيشتغل من السحابة أو المحرك الداخلي.</p>';
+    return '<div class="mt8"><p class="muted small">لو النت ضعيف: في نموذج ذكاء اصطناعي بيشتغل على جهازك نفسه. أول مرة بيحتاج تحميل كبير وبيكون بطيء على موبايل متوسط، وعربيّته أبسط من نماذج السحابة.</p>' +
+      '<div class="row mt8 wrap">' + LOCAL_MODELS.map(m =>
+        '<button class="btn btn-ghost btn-sm" onclick="ZK.enableLocal(\'' + m.id + '\')">فعّل النموذج المحلي (' + m.size + ')</button>').join('') + '</div></div>';
+  }
+
   /* --- المعلم الذكي --- */
   let chatHistory = [];
   function viewTutor() {
@@ -509,7 +638,7 @@
       '<div class="chat-input">' +
       '<button class="btn btn-ghost btn-sm" id="mic-btn" title="اسأل بصوتك"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg></button>' +
       '<input class="input" id="chat-in" placeholder="اكتب سؤالك هنا...">' +
-      '<button class="btn btn-gold btn-sm" id="send-btn">ابعت</button></div></div>' +
+      '<button class="btn btn-gold btn-sm" id="send-btn">ابعت</button></div>' + localRow() + '</div>' +
       bottomnav('tutor');
     renderChat();
     const send = () => {
@@ -520,7 +649,8 @@
       chatHistory.push({ role: 'user', text: q });
       logQuestion(q);
       renderChat(true);
-      askTutor(q, chatHistory).then(r => {
+      const _task = pendingTask; pendingTask = 'chat';
+      askTutor(q, chatHistory, _task).then(r => {
         chatHistory.push({ role: 'bot', text: r.text, via: r.via });
         renderChat();
       });
@@ -538,9 +668,9 @@
         '<h3>أهلًا! أنا ذاكرلي، مدرسك الخاص</h3>' +
         '<p>اسألني في أي درس من منهجك بالمصري، وأنا أشرحهولك ببساطة.</p>' +
         '<div class="chat-sugg">' +
-        '<button onclick="ZK.fillChat(this)">اشرحلي الدرس الأول في منهجي</button>' +
-        '<button onclick="ZK.fillChat(this)">لخصلي أهم النقط في الدرس</button>' +
-        '<button onclick="ZK.fillChat(this)">اختبرني أسئلة سريعة</button>' +
+        '<button onclick="ZK.fillChat(this,\'explain\')">اشرحلي الدرس الأول في منهجي</button>' +
+        '<button onclick="ZK.fillChat(this,\'explain\')">لخصلي أهم النقط في الدرس</button>' +
+        '<button onclick="ZK.fillChat(this,\'quiz\')">اختبرني أسئلة سريعة</button>' +
         '</div></div>';
       return;
     }
@@ -553,7 +683,9 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  ZK.fillChat = function (btn) {
+  let pendingTask = 'chat';
+  ZK.fillChat = function (btn, task) {
+    pendingTask = task || 'chat';
     const inp = $('#chat-in');
     if (inp) { inp.value = btn.textContent.trim(); inp.focus(); }
   };
@@ -681,6 +813,30 @@
           .map(([v, l]) => '<option value="' + v + '" ' + (st.provider === v ? 'selected' : '') + '>' + l + '</option>').join('') + '</select>' +
         '<label class="lbl">مفتاح Gemini المجاني</label><input class="input" id="m-gemini" dir="ltr" placeholder="AIza..." value="' + esc(st.geminiKey) + '">' +
         '<label class="lbl">مفتاح Groq المجاني</label><input class="input" id="m-groq" dir="ltr" placeholder="gsk_..." value="' + esc(st.groqKey) + '">' +
+        '<label class="lbl">مفتاح OpenRouter المجاني (اختياري — ٥٠ طلب/يوم بدون بطاقة)</label><input class="input" id="m-or" dir="ltr" placeholder="sk-or-..." value="' + esc(st.orKey || '') + '">' +
+        '<div class="card mt16" style="background:rgba(255,255,255,.03)"><h4 class="gold-text">النموذج الافتراضي لكل مهمة</h4>' +
+        '<p class="muted small mt8">التلقائي بيجرب النماذج بالترتيب وبينقل للي بعده عند امتلاء الحصة أو أي خطأ.</p>' +
+        ['explain', 'chat', 'quiz'].map(t =>
+          '<div class="row mt8 spread"><span>' + ({ explain: 'شرح الدروس', chat: 'الدردشة والأسئلة', quiz: 'الاختبارات' })[t] + '</span>' +
+          '<select class="input btn-sm" style="width:auto;min-width:200px" id="m-task-' + t + '">' +
+          '<option value="auto" ' + ((st.modelFor || {})[t] === 'auto' || !(st.modelFor || {})[t] ? 'selected' : '') + '>تلقائي (تدوير)</option>' +
+          MODELS.map(m => '<option value="' + m.id + '" ' + ((st.modelFor || {})[t] === m.id ? 'selected' : '') + '>' + m.label + '</option>').join('') +
+          '</select></div>').join('') +
+        '<h4 class="gold-text mt16">تجاوز لصف معين (اختياري)</h4>' +
+        '<div class="row mt8 wrap">' +
+        D.GRADES.map(g => '<div style="min-width:170px;flex:1"><label class="lbl">' + g.short + '</label>' +
+          '<select class="input btn-sm" id="m-grade-' + g.id + '">' +
+          '<option value="" ' + (!(st.gradeModel || {})[g.id] ? 'selected' : '') + '>زي باقي الصفوف</option>' +
+          MODELS.map(m => '<option value="' + m.id + '" ' + ((st.gradeModel || {})[g.id] === m.id ? 'selected' : '') + '>' + m.label + '</option>').join('') +
+          '</select></div>').join('') + '</div></div>' +
+        '<div class="card mt16" style="background:rgba(255,255,255,.03)"><h4 class="gold-text">استخدام النهاردة لكل نموذج (حدود الباقة المجانية)</h4>' +
+        MODELS.map(m => {
+          const calls = modelCalls(m.id);
+          const pct = m.rpd ? Math.min(100, Math.round(calls / m.rpd * 100)) : 0;
+          const keyOk = (m.provider === 'gemini' && st.geminiKey) || (m.provider === 'groq' && st.groqKey) || (m.provider === 'openrouter' && st.orKey);
+          return '<div class="mt8"><div class="row spread small"><span>' + m.label + (keyOk ? '' : ' <span class="muted">(مفيش مفتاح)</span>') + '</span><b dir="ltr">' + calls + ' / ' + m.rpd + ' يوم · ' + m.rpm + '/د</b></div>' +
+            '<div class="meter"><i style="width:' + pct + '%"></i></div></div>';
+        }).join('') + '</div>' +
         '<div class="card mt16" style="background:rgba(255,255,255,.03)"><h4 class="gold-text"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M6 20v-6M11 20V9M16 20v-11M21 20V4"/></svg> استخدام النهاردة وحدود الباقة المجانية</h4>' +
         providerMeter('gemini', 'Gemini (' + st.geminiModel + ')', st.geminiRpd, st.geminiRpm) +
         providerMeter('groq', 'Groq (' + st.groqModel + ')', st.groqRpd, st.groqRpm) +
@@ -777,6 +933,10 @@
     st.groqKey = $('#m-groq').value.trim();
     st.geminiRpd = num('#m-gemini-rpd'); st.geminiRpm = num('#m-gemini-rpm');
     st.groqRpd = num('#m-groq-rpd'); st.groqRpm = num('#m-groq-rpm');
+    st.orKey = ($('#m-or') ? $('#m-or').value.trim() : '');
+    st.modelFor = { explain: $('#m-task-explain').value, chat: $('#m-task-chat').value, quiz: $('#m-task-quiz').value };
+    st.gradeModel = {};
+    D.GRADES.forEach(g => { const el = $('#m-grade-' + g.id); if (el && el.value) st.gradeModel[g.id] = el.value; });
     store.set('settings', st);
     toast('اتحفظت إعدادات النماذج <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5L19.5 7"/></svg>', 'ok');
   };
