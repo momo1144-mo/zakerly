@@ -405,7 +405,7 @@
   function header() {
     const u = session();
     return '<div class="topbar">' +
-      '<div class="brand"><div class="logo"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 1.5 8 12 13l8.5-4.5V15"/><path d="M5.5 10.5V16c0 1.6 2.9 3 6.5 3s6.5-1.4 6.5-3v-5.5"/></svg></div><div>ذاكرلي<small>مدرسك الخاص 2026/2027</small></div></div>' +
+      '<div class="brand"><div class="logo img-tile"><img src="assets/icon-192.png" alt="شعار ذاكرلي"></div><div>ذاكرلي<small>مدرسك الخاص 2026/2027</small></div></div>' +
       (u ? '<div class="row">' + (u.plan === 'free' ? '<span class="pill teal"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg> تجربة: ' + trialDaysLeft(u.email) + ' يوم</span>' : '<span class="pill">' + esc(plan().name) + '</span>') +
         '<a class="btn btn-ghost btn-sm" href="#/admin" title="لوحة الإدارة"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg> الإدارة</a>' +
         '<button class="btn btn-ghost btn-sm" onclick="ZK.logout()">خروج</button></div>' : '') +
@@ -428,7 +428,7 @@
       '<span style="top:8%;inset-inline-end:10%;font-size:56px;color:#3fa7f5;animation-delay:.8s">π</span>' +
       '<span style="bottom:16%;inset-inline-start:12%;font-size:48px;color:#e05c9a;animation-delay:1.6s">ABC</span>' +
       '<span style="bottom:10%;inset-inline-end:8%;font-size:64px;color:#2fbf8f;animation-delay:.4s">∑</span></div>' +
-      '<div class="gate-hero"><h1>ذاكر<span>لي</span> <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 1.5 8 12 13l8.5-4.5V15"/><path d="M5.5 10.5V16c0 1.6 2.9 3 6.5 3s6.5-1.4 6.5-3v-5.5"/></svg></h1>' +
+      '<div class="gate-hero"><div class="gate-logo"><img src="assets/icon-512.png" alt="شعار ذاكرلي"></div><h1>ذاكر<span>لي</span> <svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 1.5 8 12 13l8.5-4.5V15"/><path d="M5.5 10.5V16c0 1.6 2.9 3 6.5 3s6.5-1.4 6.5-3v-5.5"/></svg></h1>' +
       '<p>مدرسك الخاص بالذكاء الاصطناعي — من أولى ابتدائي لتالتة إعدادي<br>مناهج العام الدراسي 2026/2027</p></div>' +
       '<div class="card gate-card">' +
       '<h3 class="center"><svg class="zi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="14" r="4.5"/><path d="m11.5 10.5 8-8"/><path d="M17 5l2.5 2.5M14.5 7.5 17 10"/></svg> ادخل بكود الدعوة</h3>' +
